@@ -1,0 +1,145 @@
+"""Tests for PathManager core logic."""
+
+import json
+import tempfile
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from pathmanager.path_manager import PathManager
+
+
+class TestPathManager:
+    @pytest.fixture
+    def pm(self):
+        return PathManager()
+
+    @patch("pathmanager.path_manager.winreg.OpenKey")
+    @patch("pathmanager.path_manager.winreg.QueryValueEx")
+    def test_read_path_user(self, mock_query, mock_open):
+        mock_query.return_value = ("C:\\Path1;C:\\Path2", 0)
+        mock_open.return_value.__enter__.return_value = MagicMock()
+
+        pm = PathManager()
+        paths = pm._read_path("user")
+
+        assert paths == ["C:\\Path1", "C:\\Path2"]
+        mock_open.assert_called_once()
+
+    @patch("pathmanager.path_manager.winreg.OpenKey")
+    @patch("pathmanager.path_manager.winreg.QueryValueEx")
+    def test_read_path_empty(self, mock_query, mock_open):
+        mock_query.return_value = ("", 0)
+        mock_open.return_value.__enter__.return_value = MagicMock()
+
+        pm = PathManager()
+        paths = pm._read_path("user")
+
+        assert paths == []
+
+    @patch("pathmanager.path_manager.winreg.OpenKey")
+    @patch("pathmanager.path_manager.winreg.SetValueEx")
+    def test_write_path(self, mock_set, mock_open):
+        mock_open.return_value.__enter__.return_value = MagicMock()
+
+        pm = PathManager()
+        pm._write_path("user", ["C:\\Path1", "C:\\Path2"])
+
+        mock_set.assert_called_once()
+        args = mock_set.call_args[0]
+        assert args[1] == "Path"
+        assert args[4] == "C:\\Path1;C:\\Path2"
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    @patch("pathmanager.path_manager.PathManager._write_path")
+    def test_add_path_new(self, mock_write, mock_read):
+        mock_read.return_value = ["C:\\Existing"]
+
+        pm = PathManager()
+        with patch("pathmanager.path_manager.Path.exists", return_value=True):
+            result = pm.add_path(Path("C:\\NewPath"), "user")
+
+        assert result == 0
+        mock_write.assert_called_once_with("user", ["C:\\Existing", "C:\\NewPath"])
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    @patch("pathmanager.path_manager.PathManager._write_path")
+    def test_add_path_duplicate(self, mock_write, mock_read):
+        mock_read.return_value = ["C:\\Existing"]
+
+        pm = PathManager()
+        with patch("pathmanager.path_manager.Path.exists", return_value=True):
+            result = pm.add_path(Path("C:\\Existing"), "user")
+
+        assert result == 0
+        mock_write.assert_not_called()
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    def test_add_path_invalid(self, mock_read):
+        pm = PathManager()
+        with patch("pathmanager.path_manager.Path.exists", return_value=False):
+            result = pm.add_path(Path("C:\\NotExist"), "user", validate=True)
+
+        assert result == 1
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    @patch("pathmanager.path_manager.PathManager._write_path")
+    def test_remove_path(self, mock_write, mock_read):
+        mock_read.return_value = ["C:\\Path1", "C:\\Path2", "C:\\Path3"]
+
+        pm = PathManager()
+        result = pm.remove_path(Path("C:\\Path2"), "user")
+
+        assert result == 0
+        mock_write.assert_called_once_with("user", ["C:\\Path1", "C:\\Path3"])
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    def test_remove_path_not_found(self, mock_read):
+        mock_read.return_value = ["C:\\Path1"]
+
+        pm = PathManager()
+        result = pm.remove_path(Path("C:\\NotThere"), "user")
+
+        assert result == 1
+
+    def test_backup_to_file(self, pm):
+        with patch.object(pm, "_read_path", return_value=["C:\\Path1", "C:\\Path2"]):
+            with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+                tmp_path = Path(f.name)
+
+            try:
+                result = pm.backup("user", tmp_path)
+                assert result == 0
+
+                data = json.loads(tmp_path.read_text())
+                assert data["scope"] == "user"
+                assert data["paths"] == ["C:\\Path1", "C:\\Path2"]
+            finally:
+                tmp_path.unlink(missing_ok=True)
+
+    def test_restore_from_file(self, pm):
+        backup_data = {"scope": "user", "paths": ["C:\\Path1", "C:\\Path2"]}
+
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+            json.dump(backup_data, f)
+            tmp_path = Path(f.name)
+
+        try:
+            with patch.object(pm, "_write_path") as mock_write:
+                result = pm.restore(tmp_path, "user")
+                assert result == 0
+                mock_write.assert_called_once_with("user", ["C:\\Path1", "C:\\Path2"])
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
+    def test_restore_invalid_json(self, pm):
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+            f.write("not json")
+            tmp_path = Path(f.name)
+
+        try:
+            result = pm.restore(tmp_path, "user")
+            assert result == 1
+        finally:
+            tmp_path.unlink(missing_ok=True)
