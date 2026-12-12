@@ -452,3 +452,84 @@ python -m pytest tests/ -v
 ```
 **Output:** 48 passed in 0.23s (15 new tests for env operations)
 **Status:** ✅ PASS - Cobertura: list, get, set, delete, rename (incluindo case-insensitive, force, confirm)
+
+---
+
+### Test 30: Phase 3.1 - Backup Validation (JSON Schema + Checksum)
+```bash
+# Test backup v2 format
+pathmanager backup -o test_backup.json
+```
+**Output:**
+```json
+{
+  "version": 2,
+  "scope": "user",
+  "paths": [...],
+  "created_at": "2026-12-12T21:11:43.455530Z",
+  "checksum": "sha256:43969418b49a58b229d91374a3cc53bbfbed00afeebf505d54bf5e6989943022"
+}
+```
+**Exit code:** 0
+**Status:** ✅ PASS - Backup includes version, created_at, checksum
+
+---
+
+### Test 31: Phase 3.1 - Restore Valid Backup
+```bash
+pathmanager restore test_backup.json
+```
+**Output:** Restored 4 entries to user PATH
+**Exit code:** 0
+**Status:** ✅ PASS - Valid backup restored successfully
+
+---
+
+### Test 32: Phase 3.1 - Restore Invalid Checksum
+```bash
+echo '{"version": 2, "scope": "user", "paths": ["C:\\Test"], "created_at": "2026-12-12T12:00:00Z", "checksum": "sha256:invalid"}' > bad_backup.json && pathmanager restore bad_backup.json
+```
+**Output:** Backup integrity check failed: Checksum mismatch...
+**Exit code:** 1
+**Status:** ✅ PASS - Checksum validation rejects tampered backup
+
+---
+
+### Test 33: Phase 3.1 - Restore Missing Version
+```bash
+echo '{"scope": "user", "paths": ["C:\\Test"]}' > bad_backup2.json && pathmanager restore bad_backup2.json
+```
+**Output:** Backup validation failed: Missing backup version
+**Exit code:** 1
+**Status:** ✅ PASS - Missing version rejected
+
+---
+
+### Test 34: Phase 3.1 - Restore Wrong Version
+```bash
+# version 1 backup with valid checksum
+pathmanager restore bad_backup3.json
+```
+**Output:** Backup validation failed: Unsupported backup version: 1 (expected 2)
+**Exit code:** 1
+**Status:** ✅ PASS - Unsupported version rejected
+
+---
+
+### Test 35: Phase 3.1 - Restore Scope Mismatch Warning
+```bash
+# system scope backup restored to user
+pathmanager restore bad_backup4.json
+```
+**Output:** Warning: Backup scope (system) differs from target (user) / Restored 1 entries to user PATH
+**Exit code:** 0
+**Status:** ✅ PASS - Scope mismatch warning shown but restore proceeds
+
+---
+
+### Test 36: Phase 3.1 - Unit Tests - All 53 tests passing
+```bash
+python -m pytest tests/ -v
+```
+**Output:** 53 passed in 0.24s (6 new tests for backup validation)
+**Status:** ✅ PASS - Cobertura: valid restore, invalid JSON, missing version, wrong version, checksum mismatch, missing checksum, scope mismatch
