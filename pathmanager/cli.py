@@ -69,6 +69,10 @@ def create_parser() -> argparse.ArgumentParser:
         "--scope", choices=["user", "system"], default="user",
         help="PATH scope (default: user)"
     )
+    remove_parser.add_argument(
+        "--yes", "-y", action="store_true",
+        help="Skip confirmation prompt"
+    )
 
     # backup command
     backup_parser = subparsers.add_parser("backup", help="Backup current PATH")
@@ -256,8 +260,203 @@ def print_json_result(ui: UI, data: dict) -> None:
     ui.print_json(data)
 
 
+def run_interactive_mode() -> int:
+    """Run interactive TUI mode for BAT file double-click."""
+    ui = get_ui()
+    pm = PathManager()
+
+    while True:
+        try:
+            # Get current stats
+            user_paths = pm._read_path("user")
+            sys_paths = pm._read_path("system")
+            path_count = len(user_paths) + len(sys_paths)
+            user_env = pm._read_env_vars("user")
+            sys_env = pm._read_env_vars("system")
+            env_count = len(user_env) + len(sys_env)
+        except Exception:
+            path_count = 0
+            env_count = 0
+
+        ui.print_welcome(path_count, env_count)
+
+        options = [
+            "List PATH entries (user)",
+            "List PATH entries (system)",
+            "Add directory to PATH",
+            "Remove directory from PATH",
+            "Run doctor diagnostics",
+            "Show history",
+            "Manage profiles",
+            "Exit"
+        ]
+
+        choice = ui.interactive_menu(options, "Main Menu")
+
+        if choice == 0:  # List user PATH
+            paths = pm._read_path("user")
+            invalid_paths = [p for p in paths if not Path(p).exists()]
+            ui.print_path_table("user", paths, invalid_paths)
+            input("\nPress Enter to continue...")
+
+        elif choice == 1:  # List system PATH
+            paths = pm._read_path("system")
+            invalid_paths = [p for p in paths if not Path(p).exists()]
+            ui.print_path_table("system", paths, invalid_paths)
+            input("\nPress Enter to continue...")
+
+        elif choice == 2:  # Add directory
+            path_str = Prompt.ask(
+                "[prompt]Enter directory path[/prompt]",
+                console=ui._stderr_console
+            )
+            if path_str:
+                scope = Prompt.ask(
+                    "[prompt]Scope[/prompt]",
+                    choices=["user", "system"],
+                    default="user",
+                    console=ui._stderr_console
+                )
+                result, already_exists = pm.add_path(Path(path_str), scope)
+                ui.print_add_result(path_str, scope, result == 0, already_exists)
+                input("\nPress Enter to continue...")
+
+        elif choice == 3:  # Remove directory
+            scope = Prompt.ask(
+                "[prompt]Scope[/prompt]",
+                choices=["user", "system"],
+                default="user",
+                console=ui._stderr_console
+            )
+            paths = pm._read_path(scope)
+            if not paths:
+                print(f"No PATH entries in {scope} scope")
+                input("\nPress Enter to continue...")
+                continue
+
+            # Show current paths for selection
+            ui.print_path_table(scope, paths)
+
+            path_str = Prompt.ask(
+                "[prompt]Enter directory to remove (or number from list)[/prompt]",
+                console=ui._stderr_console
+            )
+            if path_str:
+                # Check if it's a number
+                try:
+                    idx = int(path_str) - 1
+                    if 0 <= idx < len(paths):
+                        path_str = paths[idx]
+                except ValueError:
+                    pass  # Use as-is
+
+                confirmed = ui.confirm_remove(path_str, scope)
+                if confirmed:
+                    result = pm.remove_path(Path(path_str), scope)
+                    if result == 0:
+                        print(f"Removed from {scope} PATH: {path_str}")
+                    else:
+                        print(f"Failed to remove: {path_str}")
+                else:
+                    print("Removal cancelled")
+                input("\nPress Enter to continue...")
+
+        elif choice == 4:  # Run doctor
+            results = pm.doctor("both", 2048, True)
+            ui.print_doctor_report(results)
+            input("\nPress Enter to continue...")
+
+        elif choice == 5:  # Show history
+            user_history = pm.history_list("user", limit=10, json_output=True)
+            sys_history = pm.history_list("system", limit=10, json_output=True)
+
+            from rich.table import Table
+            table = Table(show_header=True, header_style="bold cyan", border_style="dim")
+            table.add_column("Scope", style="bold")
+            table.add_column("Timestamp", style="dim")
+            table.add_column("Action", style="white")
+            table.add_column("Entries", justify="right")
+            table.add_column("Preview", style="dim", overflow="fold")
+
+            for entry in user_history:
+                table.add_row("USER", entry["timestamp"][:19], entry["action"], str(entry["entries"]), entry["paths_preview"])
+            for entry in sys_history:
+                table.add_row("SYSTEM", entry["timestamp"][:19], entry["action"], str(entry["entries"]), entry["paths_preview"])
+
+            ui._stderr_console.print(Panel(table, title="[bold]History (Last 10)[/bold]", border_style="cyan", padding=(1, 2)))
+            input("\nPress Enter to continue...")
+
+        elif choice == 6:  # Manage profiles
+            profiles = pm.profile_list(json_output=True)
+            if profiles:
+                from rich.table import Table
+                table = Table(show_header=True, header_style="bold cyan", border_style="dim")
+                table.add_column("Name", style="bold")
+                table.add_column("Scope", style="white")
+                table.add_column("Entries", justify="right")
+                table.add_column("Created", style="dim")
+
+                for p in profiles:
+                    table.add_row(p["name"], p["scope"], str(p["entries"]), p["created_at"][:19])
+
+                ui._stderr_console.print(Panel(table, title="[bold]Saved Profiles[/bold]", border_style="cyan", padding=(1, 2)))
+            else:
+                print("No profiles found")
+
+            prof_options = ["Save current PATH as profile", "Load profile", "Delete profile", "Back"]
+            prof_choice = ui.interactive_menu(prof_options, "Profile Management")
+
+            if prof_choice == 0:  # Save
+                name = Prompt.ask("[prompt]Profile name[/prompt]", console=ui._stderr_console)
+                if name:
+                    scope = Prompt.ask("[prompt]Scope[/prompt]", choices=["user", "system"], default="user", console=ui._stderr_console)
+                    pm.profile_save(name, scope)
+            elif prof_choice == 1:  # Load
+                if profiles:
+                    name = Prompt.ask("[prompt]Profile name[/prompt]", console=ui._stderr_console)
+                    if name:
+                        scope = Prompt.ask("[prompt]Scope[/prompt]", choices=["user", "system"], default="user", console=ui._stderr_console)
+                        pm.profile_load(name, scope)
+            elif prof_choice == 2:  # Delete
+                if profiles:
+                    name = Prompt.ask("[prompt]Profile name[/prompt]", console=ui._stderr_console)
+                    if name:
+                        pm.profile_delete(name)
+            input("\nPress Enter to continue...")
+
+        elif choice == 7:  # Exit
+            print("Goodbye!")
+            return 0
+
+    return 0
+
+
 def main() -> int:
     parser = create_parser()
+
+    if len(sys.argv) == 1:
+        # Show welcome screen when no args
+        ui = get_ui()
+        # Get current PATH counts for welcome screen
+        try:
+            pm = PathManager()
+            user_paths = pm._read_path("user")
+            sys_paths = pm._read_path("system")
+            user_env = pm._read_env_vars("user")
+            sys_env = pm._read_env_vars("system")
+            path_count = len(user_paths) + len(sys_paths)
+            env_count = len(user_env) + len(sys_env)
+        except Exception:
+            path_count = 0
+            env_count = 0
+        ui.print_welcome(path_count, env_count)
+        return 0
+
+    # Check for --interactive flag before parsing (for BAT file)
+    if "--interactive" in sys.argv or "-i" in sys.argv:
+        sys.argv.remove("--interactive") if "--interactive" in sys.argv else sys.argv.remove("-i")
+        return run_interactive_mode()
+
     args = parser.parse_args()
 
     # Initialize UI with color config
@@ -273,19 +472,30 @@ def main() -> int:
     try:
         if args.command == "list":
             paths = pm._read_path(args.scope)
+            # Check for invalid (missing) directories
+            invalid_paths = [p for p in paths if not Path(p).exists()]
             if args.json:
                 print_json_result(ui, {"scope": args.scope, "paths": paths})
             else:
-                ui.print_path_list(args.scope, paths)
+                ui.print_path_table(args.scope, paths, invalid_paths)
             return 0
 
         elif args.command == "add":
-            result = pm.add_path(args.path, args.scope, args.validate)
+            result, already_exists = pm.add_path(args.path, args.scope, args.validate)
             if args.json:
-                print_json_result(ui, {"success": result == 0, "path": str(args.path), "scope": args.scope})
+                print_json_result(ui, {"success": result == 0, "path": str(args.path), "scope": args.scope, "already_exists": already_exists})
+            else:
+                ui.print_add_result(str(args.path.resolve()), args.scope, result == 0, already_exists)
             return result
 
         elif args.command == "remove":
+            if not args.yes:
+                path_str = str(args.path.resolve())
+                confirmed = ui.confirm_remove(path_str, args.scope)
+                if not confirmed:
+                    print("Removal cancelled", file=sys.stderr)
+                    return 1
+
             result = pm.remove_path(args.path, args.scope)
             if args.json:
                 print_json_result(ui, {"success": result == 0, "path": str(args.path), "scope": args.scope})
@@ -357,7 +567,12 @@ def main() -> int:
                 return 1
 
         elif args.command == "doctor":
-            return pm.doctor(args.scope, args.max_length, args.json)
+            if args.json:
+                return pm.doctor(args.scope, args.max_length, args.json)
+            else:
+                results = pm.doctor(args.scope, args.max_length, True)
+                ui.print_doctor_report(results)
+                return 0
 
         elif args.command == "contains":
             paths = pm._read_path(args.scope)

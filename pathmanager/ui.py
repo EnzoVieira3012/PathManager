@@ -13,9 +13,12 @@ from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
-from rich.prompt import Confirm
+from rich.prompt import Confirm, Prompt
 from rich.text import Text
 from rich.theme import Theme
+from rich.align import Align
+from rich.columns import Columns
+from rich.rule import Rule
 
 
 # Aurora theme colors
@@ -310,6 +313,288 @@ class UI:
             console=self._stderr_console,
             transient=True,
         )
+
+    # ===== Interactive CLI Methods =====
+
+    def print_welcome(self, path_count: int = 0, env_count: int = 0) -> None:
+        """Print welcome screen when no args provided."""
+        self._stderr_console.print()
+
+        # Title panel
+        title = Text("PathManager", style="bold cyan")
+        subtitle = Text("Windows Environment Manager", style="dim")
+        version = Text("v1.0.0", style="bold green")
+
+        header = Panel(
+            Align.center(Text.assemble(title, "\n", subtitle, "\n", version)),
+            border_style="cyan",
+            padding=(1, 2)
+        )
+        self._stderr_console.print(header)
+        self._stderr_console.print()
+
+        # Stats
+        stats_table = Table(show_header=False, box=None, padding=(0, 2))
+        stats_table.add_column(style="bold white")
+        stats_table.add_column(style="cyan")
+        stats_table.add_row("PATH ENTRIES", str(path_count))
+        stats_table.add_row("ENV VARIABLES", str(env_count))
+
+        self._stderr_console.print(Panel(
+            stats_table,
+            title="[bold]Quick Stats[/bold]",
+            border_style="dim",
+            padding=(0, 1)
+        ))
+        self._stderr_console.print()
+
+        # Quick start
+        quick_start = Text.assemble(
+            ("Quick Start\n", "bold"),
+            ("pathmanager list --scope user\n", "green"),
+            ("pathmanager add \"C:\\\\Python312\\\\Scripts\"\n", "green"),
+            ("pathmanager doctor\n", "green"),
+        )
+        self._stderr_console.print(Panel(
+            quick_start,
+            title="[bold]Quick Start[/bold]",
+            border_style="dim",
+            padding=(1, 2)
+        ))
+
+        # Footer
+        self._stderr_console.print()
+        self._stderr_console.print(Align.center(
+            Text("Documentation: github.com/EnzoVieira3012/PathManager", style="dim")
+        ))
+        self._stderr_console.print()
+
+    def print_path_table(self, scope: str, paths: list, invalid_paths: list = None) -> None:
+        """Print PATH entries as an interactive table."""
+        if not paths:
+            self._stderr_console.print(Panel(
+                f"No PATH entries in {scope} scope",
+                title=f"[{scope.upper()}] PATH Entries",
+                border_style="dim"
+            ))
+            return
+
+        table = Table(show_header=True, header_style="bold cyan", border_style="dim")
+        table.add_column("#", style="bold white", width=4, justify="right")
+        table.add_column("Directory", style="white", overflow="fold")
+        table.add_column("Status", style="bold", width=12)
+
+        invalid_set = set(invalid_paths) if invalid_paths else set()
+
+        for i, path in enumerate(paths, 1):
+            if path in invalid_set:
+                status = Text("MISSING", style="bold red")
+            else:
+                status = Text("VALID", style="bold green")
+
+            # Truncate long paths
+            display_path = path if len(path) <= 80 else path[:77] + "..."
+            table.add_row(str(i), display_path, status)
+
+        total = len(paths)
+        invalid_count = len(invalid_set)
+
+        self._stderr_console.print(Panel(
+            table,
+            title=f"[bold]{scope.upper()}[/bold] PATH Entries  •  Showing {total} entries",
+            subtitle=f"TOTAL: {total}  |  INVALID: {invalid_count}",
+            border_style="cyan",
+            padding=(1, 2)
+        ))
+
+    def print_add_result(self, path: str, scope: str, success: bool, already_exists: bool = False) -> None:
+        """Print ADD operation result."""
+        if already_exists:
+            panel = Panel(
+                Text.assemble(
+                    ("Directory already exists\n\n", "bold yellow"),
+                    (path, "cyan"),
+                    ("\n\nalready registered in PATH.", "white"),
+                    ("\n\nNo changes made", "dim")
+                ),
+                title="[yellow]DIRECTORY ALREADY EXISTS[/yellow]",
+                border_style="yellow",
+                padding=(1, 2)
+            )
+            self._stderr_console.print(panel)
+            return
+
+        if success:
+            panel = Panel(
+                Text.assemble(
+                    ("Operation completed\n\n", "bold green"),
+                    (path, "cyan"),
+                    ("\n\n", "white"),
+                    ("Directory successfully added to PATH.", "white"),
+                    ("\n\nYou may need to restart existing terminals.", "dim")
+                ),
+                title="[green]PATH UPDATED SUCCESSFULLY[/green]",
+                border_style="green",
+                padding=(1, 2)
+            )
+        else:
+            panel = Panel(
+                Text.assemble(
+                    ("Failed to add directory\n\n", "bold red"),
+                    (path, "cyan"),
+                    ("\n\nCheck permissions and try again.", "white")
+                ),
+                title="[red]OPERATION FAILED[/red]",
+                border_style="red",
+                padding=(1, 2)
+            )
+
+        self._stderr_console.print(panel)
+
+    def confirm_remove(self, path: str, scope: str) -> bool:
+        """Show confirmation dialog for remove operation."""
+        message = Text.assemble(
+            ("Are you sure you want to remove this directory from PATH?\n\n", "white"),
+            (path, "cyan"),
+            (f"\n\nScope: {scope.upper()}", "dim")
+        )
+
+        panel = Panel(
+            message,
+            title="[yellow]CONFIRM REMOVAL[/yellow]",
+            border_style="yellow",
+            padding=(1, 2)
+        )
+        self._stderr_console.print(panel)
+
+        return Confirm.ask(
+            "[prompt]Remove?[/prompt]",
+            default=False,
+            console=self._stderr_console
+        )
+
+    def print_doctor_report(self, results: dict) -> None:
+        """Print comprehensive doctor diagnostics report."""
+        self._stderr_console.print()
+
+        # Header
+        self._stderr_console.print(Rule("[bold cyan]ENVIRONMENT DIAGNOSTICS[/bold cyan]"))
+        self._stderr_console.print()
+
+        # Running checks animation
+        with self.progress_context() as progress:
+            task = progress.add_task("[cyan]Running system checks...", total=len(results["checks"]))
+            for check in results["checks"]:
+                progress.update(task, advance=1, description=f"[cyan]Checking {check['check'].replace('_', ' ')}...")
+                import time
+                time.sleep(0.05)
+
+        # Results table
+        table = Table(show_header=True, header_style="bold cyan", border_style="dim")
+        table.add_column("Check", style="white", width=30)
+        table.add_column("Status", style="bold", width=12)
+        table.add_column("Details", style="dim", overflow="fold")
+
+        status_styles = {
+            "OK": ("PASS", "green"),
+            "WARN": ("WARNING", "yellow"),
+            "ERROR": ("ERROR", "red")
+        }
+
+        for check in results["checks"]:
+            status_text, style = status_styles.get(check["status"], ("UNKNOWN", "white"))
+            table.add_row(
+                check["check"].replace('_', ' ').title(),
+                Text(status_text, style=style),
+                check["message"]
+            )
+
+        self._stderr_console.print(Panel(
+            table,
+            title="[bold]PATH Configuration[/bold]",
+            border_style="cyan",
+            padding=(1, 2)
+        ))
+        self._stderr_console.print()
+
+        # Summary cards
+        s = results["summary"]
+        cards = [
+            (Text("PASSED", style="bold green"), Text(str(s['ok']), style="bold green"), "green"),
+            (Text("WARNING", style="bold yellow"), Text(str(s['warn']), style="bold yellow"), "yellow"),
+            (Text("ERROR", style="bold red"), Text(str(s['error']), style="bold red"), "red"),
+        ]
+
+        card_panels = []
+        for label, count, color in cards:
+            card_panels.append(Panel(
+                Align.center(Text.assemble(count, "\n", label)),
+                border_style=color,
+                padding=(1, 2),
+                width=20
+            ))
+
+        self._stderr_console.print(Columns(card_panels, equal=True, expand=True))
+        self._stderr_console.print()
+
+        # Final message
+        if s["error"] > 0:
+            msg = Text.assemble(
+                (f"{s['error']} issue", "bold red"),
+                ("s" if s['error'] > 1 else "", "bold red"),
+                (" require", "white"),
+                ("s" if s['error'] > 1 else "", "white"),
+                (" attention.", "bold red")
+            )
+            self._stderr_console.print(Panel(
+                Align.center(msg),
+                border_style="red",
+                padding=(1, 2)
+            ))
+        elif s["warn"] > 0:
+            msg = Text.assemble(
+                (f"{s['warn']} warning", "bold yellow"),
+                ("s" if s['warn'] > 1 else "", "bold yellow"),
+                (" found. Review recommended.", "white")
+            )
+            self._stderr_console.print(Panel(
+                Align.center(msg),
+                border_style="yellow",
+                padding=(1, 2)
+            ))
+        else:
+            msg = Text("All checks passed - PATH configuration is healthy", style="bold green")
+            self._stderr_console.print(Panel(
+                Align.center(msg),
+                border_style="green",
+                padding=(1, 2)
+            ))
+
+    def interactive_menu(self, options: list, title: str = "Select an option") -> int:
+        """Show interactive menu and return selected index."""
+        self._stderr_console.print()
+
+        menu_table = Table(show_header=False, box=None, padding=(0, 2))
+        menu_table.add_column(style="bold cyan", width=4)
+        menu_table.add_column(style="white")
+
+        for i, opt in enumerate(options, 1):
+            menu_table.add_row(f"{i}.", opt)
+
+        self._stderr_console.print(Panel(
+            menu_table,
+            title=f"[bold]{title}[/bold]",
+            border_style="dim",
+            padding=(1, 2)
+        ))
+
+        while True:
+            choice = Prompt.ask(
+                "[prompt]Enter choice[/prompt]",
+                choices=[str(i) for i in range(1, len(options) + 1)],
+                console=self._stderr_console
+            )
+            return int(choice) - 1
 
 
 # Global UI instance (lazy initialization)

@@ -5,10 +5,87 @@ Python CLI tool to manage Windows PATH environment variables. Evolving into a co
 ## Features
 
 - **PATH Management**: List, add, remove, check, find duplicates, sort, clear invalid entries
-- **Environment Variables**: Full CRUD for user/system variables (planned)
-- **Diagnostics**: Doctor command for environment health checks (planned)
-- **Backup/Restore**: JSON-based backup with validation (planned)
-- **Profiles**: Named configuration profiles (planned)
+- **Environment Variables**: Full CRUD for user/system variables
+- **Diagnostics**: `doctor` command for comprehensive environment health checks
+- **Backup/Restore**: JSON-based backup with SHA-256 validation
+- **Profiles**: Named configuration profiles (save, load, list, delete)
+- **History**: Modification log with timestamps and checksums
+- **Diff**: Compare two backups
+- **Undo**: Restore last PATH state
+- **Interactive CLI**: Welcome screen, formatted tables, confirmation dialogs, Rich-based visual identity
+
+## Quick Start (No Arguments)
+
+Run `pathmanager` with no arguments to see the welcome screen:
+
+```bash
+pathmanager
+```
+
+Output:
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│  PathManager                                                                 │
+│  Windows Environment Manager                                                 │
+│  v1.0.0                                                                      │
+│                                                                              │
+├──────────────────────────────────────────────────────────────────────────────┤
+│  Quick Stats                                                                 │
+│  PATH ENTRIES         18                                                     │
+│  ENV VARIABLES        24                                                     │
+├──────────────────────────────────────────────────────────────────────────────┤
+│  Quick Start                                                                 │
+│  pathmanager list --scope user                                               │
+│  pathmanager add "C:\Python312\Scripts"                                      │
+│  pathmanager doctor                                                          │
+├──────────────────────────────────────────────────────────────────────────────┤
+│  Documentation: github.com/EnzoVieira3012/PathManager                        │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+## Double-Click Support
+
+Use `pathmanager.bat` to launch PathManager by double-clicking in Windows Explorer - no terminal needed! The BAT file launches **Interactive Mode** automatically, presenting a menu-driven interface where you can navigate with numbers instead of typing commands.
+
+## Interactive Mode
+
+Launch an interactive menu-driven interface for non-technical users:
+
+```bash
+# Explicit interactive mode
+pathmanager --interactive
+pathmanager -i
+
+# Or simply double-click pathmanager.bat in Explorer
+```
+
+**Features:**
+- **Welcome screen** with quick stats (PATH entries, env variables)
+- **Numbered menu** - Navigate with 1-8 keys, no commands to memorize
+- **Visual feedback** - Rich tables, panels, confirmation dialogs
+- **Full PATH management** - List, add, remove, doctor, history, profiles
+- **Returns to menu** after each action until you choose Exit
+
+**Interactive Menu Options:**
+```
+1. List PATH entries (user)     - View user PATH with VALID/MISSING status
+2. List PATH entries (system)   - View system PATH (requires admin)
+3. Add directory to PATH        - Prompt for path and scope, add with validation
+4. Remove directory from PATH   - Select from list or type path, confirm removal
+5. Run doctor diagnostics       - Full health check with formatted report
+6. Show history                 - Last 10 modifications per scope
+7. Manage profiles              - Save/load/delete named PATH profiles
+8. Exit                         - Quit interactive mode
+```
+
+**Double-click workflow:**
+1. Double-click `pathmanager.bat` in Windows Explorer
+2. CMD window opens with interactive menu
+3. Press number key (1-8) to select action
+4. Follow prompts (type paths, confirm with y/n)
+5. Press Enter to return to menu
+6. Press 8 to exit
 
 ## Installation
 
@@ -167,14 +244,16 @@ pathmanager list
 pathmanager list --scope system
 ```
 
-**Output:**
+**Output (Rich formatted table):**
 ```
-User PATH entries:
-    1. [[OK]] C:\Windows\System32
-    2. [[OK]] C:\Python312
-    3. [[MISSING]] C:\OldPath\NotExists
-
-Summary: 3 total, 1 missing, 2 valid
+┌──────────────────────── USER PATH Entries  •  Showing 3 entries ────────────────────────┐
+│ # │ Directory              │ Status  │
+├───┼────────────────────────┼─────────┤
+│ 1 │ C:\Windows\System32    │ VALID   │
+│ 2 │ C:\Python312           │ VALID   │
+│ 3 │ C:\OldPath\NotExists   │ MISSING │
+└─────────────────────────────────────────────────────────────────────────────────────────┘
+TOTAL: 3  |  INVALID: 1
 ```
 
 **Exit codes:**
@@ -206,6 +285,36 @@ pathmanager add "C:\SystemTools" --scope system
 - Trailing slash normalization (`C:\Path\` == `C:\Path`)
 - Broadcasts `WM_SETTINGCHANGE` to notify running processes
 
+**Output (success):**
+```
+┌─────────────────────────── PATH UPDATED SUCCESSFULLY ───────────────────────────┐
+│                                                                                 │
+│  Operation completed                                                            │
+│                                                                                 │
+│  C:\MyTools                                                                     │
+│                                                                                 │
+│  Directory successfully added to PATH.                                          │
+│                                                                                 │
+│  You may need to restart existing terminals.                                    │
+│                                                                                 │
+└─────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Output (already exists):**
+```
+┌───────────────────────── DIRECTORY ALREADY EXISTS ────────────────────────────┐
+│                                                                                 │
+│  Directory already exists                                                       │
+│                                                                                 │
+│  C:\MyTools                                                                     │
+│                                                                                 │
+│  already registered in PATH.                                                    │
+│                                                                                 │
+│  No changes made                                                                │
+│                                                                                 │
+└─────────────────────────────────────────────────────────────────────────────────┘
+```
+
 **Exit codes:**
 - `0` - Added or already present
 - `1` - Path doesn't exist (with `--validate`) or error
@@ -222,11 +331,29 @@ pathmanager remove "C:\MyTools"
 
 # Remove from system PATH (requires admin)
 pathmanager remove "C:\SystemTools" --scope system
+
+# Skip confirmation (for scripts)
+pathmanager remove "C:\MyTools" --yes
 ```
 
 **Behavior:**
 - Case-insensitive matching
 - Trailing slash normalization
+- Interactive confirmation (unless `--yes` flag)
+
+**Output (confirmation):**
+```
+┌──────────────────────────── CONFIRM REMOVAL ───────────────────────────────────┐
+│                                                                                 │
+│  Are you sure you want to remove this directory from PATH?                      │
+│                                                                                 │
+│  C:\MyTools                                                                     │
+│                                                                                 │
+│  Scope: USER                                                                    │
+│                                                                                 │
+└─────────────────────────────────────────────────────────────────────────────────┘
+Remove? [y/n] (n):
+```
 
 **Exit codes:**
 - `0` - Removed successfully
@@ -927,28 +1054,28 @@ pathmanager --json doctor
 | `unexpanded_variables` | Unresolved `%VAR%` references | WARN |
 | `long_entries` | Individual entries > 260 chars (MAX_PATH) | WARN |
 
-**Output (human-readable):**
+**Output (Rich formatted):**
 ```
--------------------------- PathManager Doctor Report ---------------------------
-
-  [OK] USER Path Length: PATH length (26) within limits
-  [WARN] USER Missing Directories: 3 directory(s) in PATH do not exist
-      -> C:\Apath
-      -> C:\bpath
-      -> C:\zpath
-  [OK] USER Duplicates: No duplicate PATH entries
-  ...
-  [OK] SYSTEM Path Length: PATH length (539) within limits
-  [WARN] SYSTEM Missing Directories: 5 directory(s) in PATH do not exist
-      -> %SystemRoot%\system32
-      ...
-
------------------------------------ Summary ------------------------------------
-  [OK]   12
-  [WARN] 4
-  [ERROR]  0
-
-[WARN] Doctor found WARNING(s) - PATH configuration has minor issues
+┌──────────────────────────────── ENVIRONMENT DIAGNOSTICS ────────────────────────────────┐
+│                                                                                          │
+│  Running system checks...                                                                 │
+│                                                                                          │
+│  ┌──────────────────────────────────── PATH Configuration ────────────────────────────┐ │
+│  │ Check                    │ Status   │ Details                                      │ │
+│  ├──────────────────────────┼──────────┼──────────────────────────────────────────────┤ │
+│  │ Path Length              │ PASS     │ PATH length (26) within limits               │ │
+│  │ Missing Directories      │ WARNING  │ 3 directory(s) in PATH do not exist          │ │
+│  │ Duplicates               │ PASS     │ No duplicate PATH entries                    │ │
+│  │ ...                                                                              │ │
+│  └────────────────────────────────────────────────────────────────────────────────────┘ │
+│                                                                                          │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐                                               │
+│  │ PASSED   │  │ WARNING  │  │ ERROR    │                                               │
+│  │ 12       │  │ 4        │  │ 0        │                                               │
+│  └──────────┘  └──────────┘  └──────────┘                                               │
+│                                                                                          │
+│  ⚠ 4 warnings found. Review recommended.                                                 │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 **JSON Output:**

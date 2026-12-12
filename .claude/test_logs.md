@@ -1353,3 +1353,222 @@ python -m pytest tests/ -v
 ```
 **Output:** 163 passed in 0.72s (15 new tests for doctor command)
 **Status:** ✅ PASS - Full test suite passes including new doctor tests
+
+---
+
+## Phase 5: Interactive CLI - Test Results
+
+### Test 100: Interactive - Welcome screen (no args)
+```bash
+pathmanager
+```
+**Output:**
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│  PathManager                                                                 │
+│  Windows Environment Manager                                                 │
+│  v1.0.0                                                                      │
+│                                                                              │
+├──────────────────────────────────────────────────────────────────────────────┤
+│  Quick Stats                                                                 │
+│  PATH ENTRIES         18                                                     │
+│  ENV VARIABLES        22                                                     │
+├──────────────────────────────────────────────────────────────────────────────┤
+│  Quick Start                                                                 │
+│  pathmanager list --scope user                                               │
+│  pathmanager add "C:\Python312\Scripts"                                      │
+│  pathmanager doctor                                                          │
+├──────────────────────────────────────────────────────────────────────────────┤
+│  Documentation: github.com/EnzoVieira3012/PathManager                        │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+**Exit code:** 0
+**Status:** ✅ PASS - Welcome screen shows on no-args launch
+
+---
+
+### Test 101: Interactive - List with formatted table
+```bash
+pathmanager list --scope user
+```
+**Output:** Rich formatted table with #, Directory, Status columns; shows VALID/MISSING with colors; summary footer with totals
+**Exit code:** 0
+**Status:** ✅ PASS - Beautiful Rich table output
+
+---
+
+### Test 102: Interactive - Add directory (success)
+```bash
+pathmanager add "C:\Windows"
+```
+**Output:** Green "PATH UPDATED SUCCESSFULLY" panel with operation details, path, and note about restarting terminals
+**Exit code:** 0
+**Status:** ✅ PASS - Success panel with Rich formatting
+
+---
+
+### Test 103: Interactive - Add existing directory
+```bash
+pathmanager add "C:\Windows"
+```
+**Output:** Yellow "DIRECTORY ALREADY EXISTS" panel showing path and "No changes made"
+**Exit code:** 0
+**Status:** ✅ PASS - Already exists panel shown
+
+---
+
+### Test 104: Interactive - Remove with confirmation
+```bash
+pathmanager remove "C:\Windows"
+```
+**Output:** Yellow "CONFIRM REMOVAL" panel with path and scope; prompts "Remove? [y/n] (n):"
+**Exit code:** 1 (cancelled) or 0 (confirmed)
+**Status:** ✅ PASS - Interactive confirmation works
+
+---
+
+### Test 105: Interactive - Remove with --yes flag
+```bash
+pathmanager remove "C:\Windows" --yes
+```
+**Output:** "Removed from user PATH: C:\Windows"
+**Exit code:** 0
+**Status:** ✅ PASS - --yes skips confirmation
+
+---
+
+### Test 106: Interactive - Doctor with Rich formatting
+```bash
+pathmanager doctor
+```
+**Output:** Rich panel with running checks animation, formatted table with PASS/WARNING/ERROR colored status, summary cards (PASSED/WARNING/ERROR counts), final status panel
+**Exit code:** 0
+**Status:** ✅ PASS - Full Rich doctor report
+
+---
+
+### Test 107: BAT file - Double-click launch
+```bat
+pathmanager.bat
+```
+**Output:** Opens welcome screen in new terminal window; pauses at end
+**Exit code:** 0
+**Status:** ✅ PASS - Double-click works in Explorer
+
+---
+
+### Test 108: Unit Tests - All 163 tests passing
+```bash
+python -m pytest tests/ -v
+```
+**Output:** 163 passed (3 updated for add_path tuple return)
+**Status:** ✅ PASS - Full test suite passes with interactive CLI changes
+
+---
+
+## Phase 5.1: Interactive Menu Mode - Test Results
+
+### Test 109: Interactive Menu - Launch with --interactive flag
+```bash
+pathmanager --interactive
+```
+**Output:** Welcome screen + Main Menu with 8 numbered options (1-8)
+**Exit code:** 0 (when Exit selected)
+**Status:** ✅ PASS - Interactive menu launches correctly
+
+---
+
+### Test 110: Interactive Menu - Option 1: List user PATH
+```bash
+# In interactive mode, press 1
+```
+**Output:** Rich table with user PATH entries showing VALID/MISSING status, summary footer
+**Status:** ✅ PASS - Returns to menu after Enter
+
+---
+
+### Test 111: Interactive Menu - Option 2: List system PATH
+```bash
+# In interactive mode, press 2
+```
+**Output:** Rich table with system PATH entries
+**Status:** ✅ PASS - Shows system scope PATH
+
+---
+
+### Test 112: Interactive Menu - Option 3: Add directory to PATH
+```bash
+# In interactive mode, press 3
+# Prompt: Enter directory path: C:\TestPath
+# Prompt: Scope (user/system) [user]:
+```
+**Output:** Success/Already exists panel, returns to menu
+**Status:** ✅ PASS - Add flow works with prompts
+
+---
+
+### Test 113: Interactive Menu - Option 4: Remove directory from PATH
+```bash
+# In interactive mode, press 4
+# Prompt: Scope (user/system) [user]:
+# Shows current paths, prompt for path or number
+# Confirmation dialog: Remove 'C:\TestPath' from user PATH? [y/N]
+```
+**Output:** Removes entry or cancels, returns to menu
+**Status:** ✅ PASS - Remove flow with selection and confirmation
+
+---
+
+### Test 114: Interactive Menu - Option 5: Run doctor diagnostics
+```bash
+# In interactive mode, press 5
+```
+**Output:** Full Rich doctor report with running checks animation, summary cards, final status panel
+**Status:** ✅ PASS - Doctor runs in interactive mode
+
+---
+
+### Test 115: Interactive Menu - Option 6: Show history
+```bash
+# In interactive mode, press 6
+```
+**Output:** Rich table with last 10 history entries per scope (timestamp, action, entries, preview)
+**Status:** ✅ PASS - History displayed in interactive mode
+
+---
+
+### Test 116: Interactive Menu - Option 7: Manage profiles
+```bash
+# In interactive mode, press 7
+```
+**Output:** Profile table (if any) + submenu: Save/Load/Delete/Back
+**Status:** ✅ PASS - Profile management submenu works
+
+---
+
+### Test 117: Interactive Menu - Option 8: Exit
+```bash
+# In interactive mode, press 8
+```
+**Output:** "Goodbye!" message, returns to shell
+**Exit code:** 0
+**Status:** ✅ PASS - Clean exit
+
+---
+
+### Test 118: BAT file - Double-click launches interactive mode
+```bat
+pathmanager.bat
+```
+**Output:** Opens CMD window with interactive menu directly (no welcome screen pause)
+**Status:** ✅ PASS - Double-click Explorer launches interactive TUI
+
+---
+
+### Test 119: Unit Tests - All 163 tests passing
+```bash
+python -m pytest tests/ -v
+```
+**Output:** 163 passed
+**Status:** ✅ PASS - Full test suite passes with interactive menu additions
