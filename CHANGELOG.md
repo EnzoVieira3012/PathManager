@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `env rename` command - Rename environment variable (Phase 2.5)
 - **Phase 3.1 Backup validation**: JSON schema v2 with SHA-256 checksum, version field, created_at timestamp
 - **Phase 3.1 Error hierarchy**: PermissionDeniedError, RegistryKeyNotFoundError, BackupValidationError, BackupIntegrityError, BackupVersionError, ConfirmationCancelledError, AdminRequiredError
+- **Phase 3.2 Interactive confirmation**: `--yes` / `-y` / `--force` flags for `clear`, `delete`, `env delete` (CI automation)
 
 ### Changed
 - Comprehensive README.md with full command reference and testing guide

@@ -107,8 +107,8 @@ def main() -> int:
         help="Show what would be removed without making changes"
     )
     clear_parser.add_argument(
-        "--force", action="store_true",
-        help="Skip confirmation prompt"
+        "--force", "-y", "--yes", action="store_true",
+        help="Skip confirmation prompt (CI automation)"
     )
 
     # env command group
@@ -147,8 +147,8 @@ def main() -> int:
         help="Environment scope (default: user)"
     )
     env_delete_parser.add_argument(
-        "--force", action="store_true",
-        help="Skip confirmation prompt"
+        "--force", "-y", "--yes", action="store_true",
+        help="Skip confirmation prompt (CI automation)"
     )
 
     # env rename
