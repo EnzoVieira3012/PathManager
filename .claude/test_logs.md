@@ -236,10 +236,70 @@ python -m pytest tests/ -v
 
 ---
 
-## Pending Tests for Phase 1.4 (`sort`)
+## Phase 1.4: `sort` command - Test Results
 
-- [ ] `pathmanager sort` - alphabetically sort PATH
-- [ ] `pathmanager sort --scope system` - sort system PATH
+### Test 17: Sort - Unsorted PATH
+```bash
+pathmanager sort
+```
+**Output:**
+```
+User PATH sorted alphabetically
+Entries: 9
+```
+**Exit code:** 0
+**Status:** ✅ PASS - PATH reordenado alfabeticamente
+
+---
+
+### Test 18: Sort - Verify sorted order
+```bash
+pathmanager list
+```
+**Output:**
+```
+User PATH entries:
+    1. [[MISSING]] C:\Invalid<Path>
+    2. [[MISSING]] C:\Users\enzov\.local\bin
+    3. [[OK]] C:\Users\enzov\AppData\Local\Microsoft\WindowsApps
+    4. [[OK]] C:\Users\enzov\AppData\Local\Programs
+    5. [[OK]] C:\Users\enzov\AppData\Local\Programs\Microsoft VS Code\bin
+    6. [[OK]] C:\Users\enzov\AppData\Local\Programs\Ollama
+    7. [[MISSING]] C:\Users\enzov\bin
+    8. [[MISSING]] C:\Users\enzov\test_dup
+    9. [[MISSING]] C:\Users\enzov\test_path
+```
+**Status:** ✅ PASS - Ordem alfabética case-insensitive funcionando
+
+---
+
+### Test 19: Sort - Already sorted (no-op)
+```bash
+pathmanager sort
+```
+**Output:**
+```
+User PATH is already sorted
+```
+**Exit code:** 0
+**Status:** ✅ PASS - No-op quando já ordenado
+
+---
+
+### Test 20: Unit Tests - All 26 tests passing
+```bash
+python -m pytest tests/ -v
+```
+**Output:** 26 passed in 0.21s
+**Status:** ✅ PASS - 4 novos testes para sort_path
+
+---
+
+## Pending Tests for Phase 1.5 (`clear`)
+
+- [ ] `pathmanager clear` - remove invalid entries with confirmation
+- [ ] `pathmanager clear --dry-run` - preview only
+- [ ] `pathmanager clear --scope system` - clear system PATH
 
 ---
 

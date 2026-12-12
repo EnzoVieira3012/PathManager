@@ -235,11 +235,18 @@ Cada fase entrega CLI **usável independentemente**. Validação no Windows ante
 - **Tests**: 4 novos testes (none, case_insensitive, multiple, empty) = **22 passing total**
 - **Branch**: `feature/phase1-duplicates` from `develop`
 
+### Completed (Phase 1.4)
+- ✅ `sort` - alphabetically sort PATH entries
+- **Implementation**: `PathManager.sort_path()` case-insensitive sort preserving original case
+- **CLI**: `pathmanager sort [--scope user|system]`
+- **Behavior**: Broadcasts WM_SETTINGCHANGE, no-op if already sorted
+- **Tests**: 4 novos testes (unsorted, already_sorted, empty, case_insensitive) = **26 passing total**
+- **Branch**: `feature/phase1-sort` from `develop`
+
 ### In Progress
-- 🔄 **Task 1.4**: `sort` - alphabetically sort PATH
+- 🔄 **Task 1.5**: `clear` - remove invalid entries with confirmation
 
 ### Next
-- Task 1.4: `sort`
 - Task 1.5: `clear`
 
 ---

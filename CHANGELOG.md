@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `contains` command - Check if directory exists in PATH (Phase 1.1)
 - `check` command - Validate PATH entries against filesystem (Phase 1.2)
 - `duplicates` command - Find duplicate PATH entries case-insensitive (Phase 1.3)
+- `sort` command - Sort PATH entries alphabetically (Phase 1.4)
 
 ### Changed
 - Comprehensive README.md with full command reference and testing guide

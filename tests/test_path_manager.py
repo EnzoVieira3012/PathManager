@@ -248,3 +248,45 @@ class TestPathManager:
         result = pm.find_duplicates("user")
 
         assert result == 0
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    @patch("pathmanager.path_manager.PathManager._write_path")
+    def test_sort_path_unsorted(self, mock_write, mock_read):
+        mock_read.return_value = ["C:\\Path3", "C:\\Path1", "C:\\Path2"]
+
+        pm = PathManager()
+        result = pm.sort_path("user")
+
+        assert result == 0
+        mock_write.assert_called_once_with("user", ["C:\\Path1", "C:\\Path2", "C:\\Path3"])
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    @patch("pathmanager.path_manager.PathManager._write_path")
+    def test_sort_path_already_sorted(self, mock_write, mock_read):
+        mock_read.return_value = ["C:\\Path1", "C:\\Path2", "C:\\Path3"]
+
+        pm = PathManager()
+        result = pm.sort_path("user")
+
+        assert result == 0
+        mock_write.assert_not_called()
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    def test_sort_path_empty(self, mock_read):
+        mock_read.return_value = []
+
+        pm = PathManager()
+        result = pm.sort_path("user")
+
+        assert result == 0
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    @patch("pathmanager.path_manager.PathManager._write_path")
+    def test_sort_path_case_insensitive(self, mock_write, mock_read):
+        mock_read.return_value = ["C:\\Path3", "c:\\path1", "C:\\Path2"]
+
+        pm = PathManager()
+        result = pm.sort_path("user")
+
+        assert result == 0
+        mock_write.assert_called_once_with("user", ["c:\\path1", "C:\\Path2", "C:\\Path3"])
