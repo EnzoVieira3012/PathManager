@@ -563,3 +563,72 @@ class PathManager:
         self._write_env_var(scope, new_name, value)
         print(f"Renamed {scope} environment variable: {actual_old} -> {new_name}")
         return 0
+
+    def diff_backups(self, backup_file1: Path, backup_file2: Path) -> int:
+        """Compare two backup files and show differences."""
+        try:
+            content1 = backup_file1.read_text()
+            data1 = json.loads(content1)
+        except json.JSONDecodeError as e:
+            print(f"Error reading {backup_file1}: invalid JSON - {e}", file=sys.stderr)
+            return 1
+        except OSError as e:
+            print(f"Error reading {backup_file1}: {e}", file=sys.stderr)
+            return 1
+
+        try:
+            content2 = backup_file2.read_text()
+            data2 = json.loads(content2)
+        except json.JSONDecodeError as e:
+            print(f"Error reading {backup_file2}: invalid JSON - {e}", file=sys.stderr)
+            return 1
+        except OSError as e:
+            print(f"Error reading {backup_file2}: {e}", file=sys.stderr)
+            return 1
+
+        try:
+            self._validate_backup(data1)
+        except (BackupVersionError, BackupIntegrityError, BackupValidationError) as e:
+            print(f"Backup 1 validation failed: {e}", file=sys.stderr)
+            return 1
+
+        try:
+            self._validate_backup(data2)
+        except (BackupVersionError, BackupIntegrityError, BackupValidationError) as e:
+            print(f"Backup 2 validation failed: {e}", file=sys.stderr)
+            return 1
+
+        scope1 = data1.get("scope", "unknown")
+        scope2 = data2.get("scope", "unknown")
+        paths1 = set(data1.get("paths", []))
+        paths2 = set(data2.get("paths", []))
+
+        added = paths2 - paths1
+        removed = paths1 - paths2
+        common = paths1 & paths2
+
+        print(f"Comparing backups:")
+        print(f"  Backup 1: {backup_file1} (scope: {scope1}, {len(paths1)} entries)")
+        print(f"  Backup 2: {backup_file2} (scope: {scope2}, {len(paths2)} entries)")
+        print()
+
+        if added:
+            print(f"Added ({len(added)}):")
+            for path in sorted(added):
+                print(f"  + {path}")
+            print()
+
+        if removed:
+            print(f"Removed ({len(removed)}):")
+            for path in sorted(removed):
+                print(f"  - {path}")
+            print()
+
+        if common:
+            print(f"Unchanged ({len(common)}):")
+            for path in sorted(common):
+                print(f"    {path}")
+            print()
+
+        print(f"Summary: {len(added)} added, {len(removed)} removed, {len(common)} unchanged")
+        return 1 if (added or removed) else 0

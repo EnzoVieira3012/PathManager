@@ -88,6 +88,11 @@ def create_parser() -> argparse.ArgumentParser:
         help="PATH scope (default: user)"
     )
 
+    # diff command
+    diff_parser = subparsers.add_parser("diff", help="Compare two backup files")
+    diff_parser.add_argument("backup_file1", type=Path, help="First backup file")
+    diff_parser.add_argument("backup_file2", type=Path, help="Second backup file")
+
     # contains command
     contains_parser = subparsers.add_parser("contains", help="Check if directory exists in PATH")
     contains_parser.add_argument("path", type=Path, help="Directory to check")
@@ -266,6 +271,14 @@ def main() -> int:
             result = pm.restore(args.backup_file, args.scope)
             if args.json:
                 print_json_result(ui, {"success": result == 0, "backup_file": str(args.backup_file), "scope": args.scope})
+            return result
+
+        elif args.command == "diff":
+            result = pm.diff_backups(args.backup_file1, args.backup_file2)
+            if args.json:
+                # For JSON output, we'd need to capture the diff output
+                # For now, diff only works in visual mode
+                pass
             return result
 
         elif args.command == "contains":
