@@ -570,7 +570,7 @@ python -m pytest tests/test_path_manager.py -v
 python -m pytest tests/ --cov=pathmanager --cov-report=term-missing
 ```
 
-**Current test coverage:** 63 tests passing
+**Current test coverage:** 100 tests passing (99% core coverage)
 
 ---
 

@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Phase 3.2 Interactive confirmation**: `--yes` / `-y` / `--force` flags for `clear`, `delete`, `env delete` (CI automation)
 - **Phase 3.3 Admin detection**: `is_admin()` using `ctypes.windll.shell32.IsUserAnAdmin()`, `require_admin(scope)` raising `AdminRequiredError` for system scope operations without elevation
 - Admin checks enforced on: `add`, `set`, `delete`, `env set`, `env delete`, `env rename`, `clear` for system scope
+- **Phase 3.4 Mocked registry tests**: 100 unit tests with mocked registry (unittest.mock), 99% core coverage, zero real Windows registry access
 
 ### Changed
 - Comprehensive README.md with full command reference and testing guide
