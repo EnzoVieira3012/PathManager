@@ -119,7 +119,17 @@ class TestPathManager:
                 tmp_path.unlink(missing_ok=True)
 
     def test_restore_from_file(self, pm):
-        backup_data = {"scope": "user", "paths": ["C:\\Path1", "C:\\Path2"]}
+        backup_data = {
+            "version": 2,
+            "scope": "user",
+            "paths": ["C:\\Path1", "C:\\Path2"],
+            "created_at": "2026-12-12T12:00:00Z",
+        }
+        import hashlib
+        data_copy = backup_data.copy()
+        content = json.dumps(data_copy, sort_keys=True, separators=(",", ":"))
+        checksum = hashlib.sha256(content.encode()).hexdigest()
+        backup_data["checksum"] = f"sha256:{checksum}"
 
         with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump(backup_data, f)
@@ -141,6 +151,105 @@ class TestPathManager:
         try:
             result = pm.restore(tmp_path, "user")
             assert result == 1
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
+    def test_restore_missing_version(self, pm):
+        backup_data = {"scope": "user", "paths": ["C:\\Test"]}
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+            json.dump(backup_data, f)
+            tmp_path = Path(f.name)
+
+        try:
+            result = pm.restore(tmp_path, "user")
+            assert result == 1
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
+    def test_restore_wrong_version(self, pm):
+        backup_data = {
+            "version": 1,
+            "scope": "user",
+            "paths": ["C:\\Test"],
+            "created_at": "2026-12-12T12:00:00Z",
+        }
+        import hashlib
+        data_copy = backup_data.copy()
+        content = json.dumps(data_copy, sort_keys=True, separators=(",", ":"))
+        checksum = hashlib.sha256(content.encode()).hexdigest()
+        backup_data["checksum"] = f"sha256:{checksum}"
+
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+            json.dump(backup_data, f)
+            tmp_path = Path(f.name)
+
+        try:
+            result = pm.restore(tmp_path, "user")
+            assert result == 1
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
+    def test_restore_checksum_mismatch(self, pm):
+        backup_data = {
+            "version": 2,
+            "scope": "user",
+            "paths": ["C:\\Test"],
+            "created_at": "2026-12-12T12:00:00Z",
+            "checksum": "sha256:invalid",
+        }
+
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+            json.dump(backup_data, f)
+            tmp_path = Path(f.name)
+
+        try:
+            result = pm.restore(tmp_path, "user")
+            assert result == 1
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
+    def test_restore_missing_checksum(self, pm):
+        backup_data = {
+            "version": 2,
+            "scope": "user",
+            "paths": ["C:\\Test"],
+            "created_at": "2026-12-12T12:00:00Z",
+        }
+
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+            json.dump(backup_data, f)
+            tmp_path = Path(f.name)
+
+        try:
+            result = pm.restore(tmp_path, "user")
+            assert result == 1
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
+    def test_restore_scope_mismatch_warning(self, pm, capsys):
+        backup_data = {
+            "version": 2,
+            "scope": "system",
+            "paths": ["C:\\Test"],
+            "created_at": "2026-12-12T12:00:00Z",
+        }
+        import hashlib
+        data_copy = backup_data.copy()
+        content = json.dumps(data_copy, sort_keys=True, separators=(",", ":"))
+        checksum = hashlib.sha256(content.encode()).hexdigest()
+        backup_data["checksum"] = f"sha256:{checksum}"
+
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+            json.dump(backup_data, f)
+            tmp_path = Path(f.name)
+
+        try:
+            with patch.object(pm, "_write_path") as mock_write:
+                result = pm.restore(tmp_path, "user")
+                assert result == 0
+                mock_write.assert_called_once_with("user", ["C:\\Test"])
+            captured = capsys.readouterr()
+            assert "differs from target" in captured.out
         finally:
             tmp_path.unlink(missing_ok=True)
 

@@ -3,9 +3,52 @@
 import os
 import sys
 import json
+import hashlib
 import winreg
+from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
+
+
+# --- Error Hierarchy ---
+class PathManagerError(Exception):
+    """Base error for PathManager."""
+    pass
+
+
+class PermissionDeniedError(PathManagerError):
+    """Access denied - insufficient privileges."""
+    pass
+
+
+class RegistryKeyNotFoundError(PathManagerError):
+    """Registry key or value not found."""
+    pass
+
+
+class BackupValidationError(PathManagerError):
+    """Backup file failed validation (schema, checksum, version)."""
+    pass
+
+
+class BackupIntegrityError(BackupValidationError):
+    """Checksum mismatch or corruption detected."""
+    pass
+
+
+class BackupVersionError(BackupValidationError):
+    """Unsupported or missing backup version."""
+    pass
+
+
+class ConfirmationCancelledError(PathManagerError):
+    """User cancelled confirmation prompt."""
+    pass
+
+
+class AdminRequiredError(PathManagerError):
+    """Operation requires administrator elevation."""
+    pass
 
 
 class PathManager:
@@ -114,34 +157,94 @@ class PathManager:
         print(f"Removed from {scope} PATH: {path_str}")
         return 0
 
-    def backup(self, scope: str, output: Optional[Path] = None) -> int:
-        """Backup current PATH to file or stdout."""
-        paths = self._read_path(scope)
-        data = {"scope": scope, "paths": paths}
+    def _compute_checksum(self, data: dict) -> str:
+        """Compute SHA-256 checksum of backup data (excluding checksum field)."""
+        data_copy = data.copy()
+        data_copy.pop("checksum", None)
+        content = json.dumps(data_copy, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(content.encode()).hexdigest()
 
+    def _validate_backup(self, data: dict) -> None:
+        """Validate backup JSON schema, version, and checksum."""
+        # Check version
+        version = data.get("version")
+        if version is None:
+            raise BackupVersionError("Missing backup version")
+        if version != 2:
+            raise BackupVersionError(f"Unsupported backup version: {version} (expected 2)")
+
+        # Check required fields
+        required_fields = ["scope", "paths", "created_at", "checksum"]
+        for field in required_fields:
+            if field not in data:
+                raise BackupValidationError(f"Missing required field: {field}")
+
+        # Validate paths is a list
+        paths = data.get("paths")
+        if not isinstance(paths, list):
+            raise BackupValidationError("'paths' must be a list")
+
+        # Validate scope
+        scope = data.get("scope")
+        if scope not in ("user", "system"):
+            raise BackupValidationError(f"Invalid scope: {scope}")
+
+        # Verify checksum
+        expected_checksum = data.get("checksum")
+        if not expected_checksum or not expected_checksum.startswith("sha256:"):
+            raise BackupIntegrityError("Invalid or missing checksum")
+
+        computed_checksum = self._compute_checksum(data)
+        if expected_checksum != f"sha256:{computed_checksum}":
+            raise BackupIntegrityError(f"Checksum mismatch: expected {expected_checksum}, got sha256:{computed_checksum}")
+
+    def backup(self, scope: str, output: Optional[Path] = None) -> int:
+        """Backup current PATH to file or stdout (v2 format with checksum)."""
+        paths = self._read_path(scope)
+        data = {
+            "version": 2,
+            "scope": scope,
+            "paths": paths,
+            "created_at": datetime.utcnow().isoformat() + "Z",
+        }
+        data["checksum"] = f"sha256:{self._compute_checksum(data)}"
+
+        json_str = json.dumps(data, indent=2)
         if output:
-            output.write_text(json.dumps(data, indent=2))
+            output.write_text(json_str)
             print(f"Backed up {scope} PATH to {output}")
         else:
-            print(json.dumps(data, indent=2))
+            print(json_str)
         return 0
 
     def restore(self, backup_file: Path, scope: str) -> int:
-        """Restore PATH from backup file."""
+        """Restore PATH from backup file with validation."""
         try:
-            data = json.loads(backup_file.read_text())
-        except (json.JSONDecodeError, OSError) as e:
+            content = backup_file.read_text()
+            data = json.loads(content)
+        except json.JSONDecodeError as e:
+            print(f"Error reading backup: invalid JSON - {e}", file=sys.stderr)
+            return 1
+        except OSError as e:
             print(f"Error reading backup: {e}", file=sys.stderr)
+            return 1
+
+        try:
+            self._validate_backup(data)
+        except BackupVersionError as e:
+            print(f"Backup validation failed: {e}", file=sys.stderr)
+            return 1
+        except BackupIntegrityError as e:
+            print(f"Backup integrity check failed: {e}", file=sys.stderr)
+            return 1
+        except BackupValidationError as e:
+            print(f"Backup validation failed: {e}", file=sys.stderr)
             return 1
 
         if data.get("scope") != scope:
             print(f"Warning: Backup scope ({data.get('scope')}) differs from target ({scope})")
 
         paths = data.get("paths", [])
-        if not isinstance(paths, list):
-            print("Invalid backup format: 'paths' must be a list", file=sys.stderr)
-            return 1
-
         self._write_path(scope, paths)
         print(f"Restored {len(paths)} entries to {scope} PATH")
         return 0

@@ -457,7 +457,7 @@ pathmanager env rename OLD_NAME NEW_NAME --scope system
 
 ### `pathmanager backup`
 
-Backup current PATH to JSON file.
+Backup current PATH to JSON file (v2 format with SHA-256 checksum).
 
 ```bash
 # Backup user PATH to stdout
@@ -473,13 +473,23 @@ pathmanager backup --scope system -o system_path_backup.json
 **Output (stdout):**
 ```json
 {
+  "version": 2,
   "scope": "user",
   "paths": [
     "C:\\Windows\\System32",
     "C:\\Python312"
-  ]
+  ],
+  "created_at": "2026-12-12T12:00:00Z",
+  "checksum": "sha256:abc123..."
 }
 ```
+
+**Backup Format v2:**
+- `version` - Backup format version (current: 2)
+- `scope` - "user" or "system"
+- `paths` - Array of PATH entries
+- `created_at` - ISO8601 UTC timestamp
+- `checksum` - SHA-256 hash of content (integrity verification)
 
 **Exit codes:**
 - `0` - Success
@@ -489,7 +499,7 @@ pathmanager backup --scope system -o system_path_backup.json
 
 ### `pathmanager restore`
 
-Restore PATH from backup file.
+Restore PATH from backup file with full validation.
 
 ```bash
 # Restore user PATH
@@ -504,11 +514,17 @@ pathmanager restore system_backup.json --scope system
 Restored 5 entries to user PATH
 ```
 
+**Validation performed:**
+- JSON schema (required fields: version, scope, paths, created_at, checksum)
+- Version compatibility (only v2 supported)
+- SHA-256 checksum integrity check
+- Scope mismatch warning (backup scope vs target scope)
+
 **Exit codes:**
 - `0` - Success
-- `1` - Invalid backup file, scope mismatch, or error
+- `1` - Invalid backup file, checksum mismatch, unsupported version, scope mismatch, or error
 
-**Safety:** Validates JSON schema before restore. Warns if backup scope differs from target.
+**Safety:** Validates JSON schema, version, and checksum before restore. Warns if backup scope differs from target. Rejects corrupted/tampered backups.
 
 ---
 
