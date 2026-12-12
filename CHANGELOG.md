@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Phase 3.4 Mocked registry tests**: 100 unit tests with mocked registry (unittest.mock), 99% core coverage, zero real Windows registry access
 - **CLI Visual Upgrade (Rich)**: Vendorable `pathmanager/ui.py` module with Aurora theme, TTY/CI detection, styled tables, banner, progress spinners, success/warn/error messages, confirm prompts
 - **Phase 5 Interactive CLI**: Welcome screen on no-args launch, formatted Rich tables for `list`, beautiful panels for `add`/`remove`/`doctor` results, interactive confirmation dialogs, double-click `pathmanager.bat` support
+- **Phase 5.1 Interactive Menu Mode**: Full menu-driven TUI (`--interactive` / `-i`) with numbered options for all PATH operations; `pathmanager.bat` launches interactive mode by default for double-click Explorer support; no CLI knowledge required
 - `--color {auto,always,never}` flag with NO_COLOR/FORCE_COLOR/TERM=dumb support
 - `--json` flag for machine-readable stdout output (clean separation from visual stderr)
 - `--no-banner` flag to suppress startup banner

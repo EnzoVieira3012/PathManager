@@ -46,7 +46,46 @@ Output:
 
 ## Double-Click Support
 
-Use `pathmanager.bat` to launch PathManager by double-clicking in Windows Explorer - no terminal needed!
+Use `pathmanager.bat` to launch PathManager by double-clicking in Windows Explorer - no terminal needed! The BAT file launches **Interactive Mode** automatically, presenting a menu-driven interface where you can navigate with numbers instead of typing commands.
+
+## Interactive Mode
+
+Launch an interactive menu-driven interface for non-technical users:
+
+```bash
+# Explicit interactive mode
+pathmanager --interactive
+pathmanager -i
+
+# Or simply double-click pathmanager.bat in Explorer
+```
+
+**Features:**
+- **Welcome screen** with quick stats (PATH entries, env variables)
+- **Numbered menu** - Navigate with 1-8 keys, no commands to memorize
+- **Visual feedback** - Rich tables, panels, confirmation dialogs
+- **Full PATH management** - List, add, remove, doctor, history, profiles
+- **Returns to menu** after each action until you choose Exit
+
+**Interactive Menu Options:**
+```
+1. List PATH entries (user)     - View user PATH with VALID/MISSING status
+2. List PATH entries (system)   - View system PATH (requires admin)
+3. Add directory to PATH        - Prompt for path and scope, add with validation
+4. Remove directory from PATH   - Select from list or type path, confirm removal
+5. Run doctor diagnostics       - Full health check with formatted report
+6. Show history                 - Last 10 modifications per scope
+7. Manage profiles              - Save/load/delete named PATH profiles
+8. Exit                         - Quit interactive mode
+```
+
+**Double-click workflow:**
+1. Double-click `pathmanager.bat` in Windows Explorer
+2. CMD window opens with interactive menu
+3. Press number key (1-8) to select action
+4. Follow prompts (type paths, confirm with y/n)
+5. Press Enter to return to menu
+6. Press 8 to exit
 
 ## Installation
 
