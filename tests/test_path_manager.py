@@ -7,7 +7,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from pathmanager.path_manager import PathManager
+from pathmanager.path_manager import (
+    PathManager,
+    AdminRequiredError,
+)
 
 
 class TestPathManager:
@@ -628,6 +631,80 @@ class TestPathManager:
         assert result == 0
         mock_delete.assert_called_once_with("user", "OLD_VAR")
         mock_write.assert_called_once_with("user", "NEW_VAR", "old_value")
+
+    @patch("pathmanager.path_manager.ctypes.windll.shell32.IsUserAnAdmin", return_value=False)
+    def test_is_admin_false(self, mock_admin):
+        pm = PathManager()
+        assert pm.is_admin() is False
+
+    @patch("pathmanager.path_manager.ctypes.windll.shell32.IsUserAnAdmin", return_value=True)
+    def test_is_admin_true(self, mock_admin):
+        pm = PathManager()
+        assert pm.is_admin() is True
+
+    def test_require_admin_user_scope(self):
+        pm = PathManager()
+        # Should not raise for user scope
+        pm.require_admin("user")
+
+    @patch("pathmanager.path_manager.PathManager.is_admin", return_value=False)
+    def test_require_admin_system_scope_raises(self, mock_is_admin):
+        pm = PathManager()
+        with pytest.raises(AdminRequiredError):
+            pm.require_admin("system")
+
+    @patch("pathmanager.path_manager.PathManager.is_admin", return_value=True)
+    def test_require_admin_system_scope_ok(self, mock_is_admin):
+        pm = PathManager()
+        # Should not raise for system scope when admin
+        pm.require_admin("system")
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    def test_add_path_system_requires_admin(self, mock_read):
+        pm = PathManager()
+        pm.is_admin = lambda: False
+        mock_read.return_value = []
+
+        with pytest.raises(AdminRequiredError):
+            pm.add_path(Path("C:\\Test"), "system")
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    def test_set_env_system_requires_admin(self, mock_read):
+        pm = PathManager()
+        pm.is_admin = lambda: False
+        mock_read.return_value = {}
+
+        with pytest.raises(AdminRequiredError):
+            pm.set_env("TEST_VAR", "value", "system")
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    def test_delete_env_system_requires_admin(self, mock_read):
+        pm = PathManager()
+        pm.is_admin = lambda: False
+        mock_read.return_value = {"TEST_VAR": "value"}
+
+        with pytest.raises(AdminRequiredError):
+            pm.delete_env("TEST_VAR", "system")
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    def test_rename_env_system_requires_admin(self, mock_read):
+        pm = PathManager()
+        pm.is_admin = lambda: False
+        mock_read.return_value = {"OLD_VAR": "value"}
+
+        with pytest.raises(AdminRequiredError):
+            pm.rename_env("OLD_VAR", "NEW_VAR", "system")
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    @patch("pathmanager.path_manager.Path.exists")
+    def test_clear_path_system_requires_admin(self, mock_exists, mock_read):
+        pm = PathManager()
+        pm.is_admin = lambda: False
+        mock_read.return_value = ["C:\\Valid"]
+        mock_exists.return_value = True
+
+        with pytest.raises(AdminRequiredError):
+            pm.clear_path("system", dry_run=False, force=True)
 
     @patch("pathmanager.path_manager.PathManager._read_env_vars")
     def test_rename_env_not_found(self, mock_read):

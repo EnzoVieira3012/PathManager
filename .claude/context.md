@@ -337,3 +337,39 @@ pathmanager contains "C:\Inexistente"
 pathmanager contains "C:\Program Files\nodejs" --scope system
 → Found in system PATH: C:\Program Files\nodejs (exit 0)
 ```
+### Completed (Phase 3.3)
+- ✅ **Admin Detection**: `is_admin()` using `ctypes.windll.shell32.IsUserAnAdmin()`
+- ✅ **require_admin(scope)** raises `AdminRequiredError` for system scope without elevation
+- ✅ Admin checks enforced on: `add`, `set`, `delete`, `env set`, `env delete`, `env rename`, `clear` for system scope
+- **Implementation**: Added to `PathManager` class in `path_manager.py`
+- **Tests**: 10 new tests added = **63 passing total**
+- **Branch**: `feature/phase3-admin-detection` from `develop`
+
+### Manual Test Results - Admin Detection
+```bash
+# System scope blocked without elevation
+pathmanager add "C:\Test" --scope system
+→ Error: Administrator privileges required for system scope. Please reopen terminal as Administrator. (exit 1)
+
+pathmanager env set TEST_VAR "value" --scope system
+→ Error: Administrator privileges required for system scope. Please reopen terminal as Administrator. (exit 1)
+
+# User scope works without elevation
+pathmanager add "C:\Windows" --scope user
+→ Added to user PATH: C:\Windows (exit 0)
+```
+
+### Test Results - Admin Detection Unit Tests (Run 11)
+```
+tests/test_path_manager.py::TestPathManager::test_is_admin_false PASSED
+tests/test_path_manager.py::TestPathManager::test_is_admin_true PASSED
+tests/test_path_manager.py::TestPathManager::test_require_admin_user_scope PASSED
+tests/test_path_manager.py::TestPathManager::test_require_admin_system_scope_raises PASSED
+tests/test_path_manager.py::TestPathManager::test_require_admin_system_scope_ok PASSED
+tests/test_path_manager.py::TestPathManager::test_add_path_system_requires_admin PASSED
+tests/test_path_manager.py::TestPathManager::test_set_env_system_requires_admin PASSED
+tests/test_path_manager.py::TestPathManager::test_delete_env_system_requires_admin PASSED
+tests/test_path_manager.py::TestPathManager::test_rename_env_system_requires_admin PASSED
+tests/test_path_manager.py::TestPathManager::test_clear_path_system_requires_admin PASSED
+```
+Total: **63 passed**
