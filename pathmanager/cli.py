@@ -178,6 +178,17 @@ def create_parser() -> argparse.ArgumentParser:
         help="Skip confirmation prompt (CI automation)"
     )
 
+    # doctor command
+    doctor_parser = subparsers.add_parser("doctor", help="Run diagnostics on PATH configuration")
+    doctor_parser.add_argument(
+        "--scope", choices=["user", "system", "both"], default="both",
+        help="PATH scope to check (default: both)"
+    )
+    doctor_parser.add_argument(
+        "--max-length", type=int, default=2048,
+        help="Maximum PATH length warning threshold (default: 2048)"
+    )
+
     # env command group
     env_parser = subparsers.add_parser("env", help="Manage environment variables")
     env_subparsers = env_parser.add_subparsers(dest="env_command", required=True)
@@ -344,6 +355,9 @@ def main() -> int:
             else:
                 print(f"Unknown profile action: {args.profile_action}", file=sys.stderr)
                 return 1
+
+        elif args.command == "doctor":
+            return pm.doctor(args.scope, args.max_length, args.json)
 
         elif args.command == "contains":
             paths = pm._read_path(args.scope)

@@ -889,6 +889,85 @@ Deleted profile 'dev'
 
 ---
 
+### `pathmanager doctor`
+
+Run comprehensive diagnostics on PATH configuration. Checks 8 health indicators per scope.
+
+```bash
+# Check both user and system PATH (default)
+pathmanager doctor
+
+# Check only user PATH
+pathmanager doctor --scope user
+
+# Check only system PATH (requires admin)
+pathmanager doctor --scope system
+
+# Custom PATH length threshold (default: 2048)
+pathmanager doctor --max-length 4096
+
+# JSON output for scripting
+pathmanager --json doctor
+```
+
+**Options:**
+- `--scope [user|system|both]` - Target scope (default: both)
+- `--max-length N` - PATH length warning threshold (default: 2048)
+
+**Checks Performed (per scope):**
+
+| Check | Description | Severity |
+|-------|-------------|----------|
+| `path_length` | Total PATH length vs threshold | ERROR if > max, WARN if > 80% |
+| `missing_directories` | Directories in PATH that don't exist | WARN |
+| `duplicates` | Case-insensitive duplicate entries | WARN |
+| `empty_entries` | Empty PATH entries | WARN |
+| `trailing_semicolon` | PATH ends with semicolon | WARN |
+| `relative_paths` | Non-absolute PATH entries | WARN |
+| `unexpanded_variables` | Unresolved `%VAR%` references | WARN |
+| `long_entries` | Individual entries > 260 chars (MAX_PATH) | WARN |
+
+**Output (human-readable):**
+```
+-------------------------- PathManager Doctor Report ---------------------------
+
+  [OK] USER Path Length: PATH length (26) within limits
+  [WARN] USER Missing Directories: 3 directory(s) in PATH do not exist
+      -> C:\Apath
+      -> C:\bpath
+      -> C:\zpath
+  [OK] USER Duplicates: No duplicate PATH entries
+  ...
+  [OK] SYSTEM Path Length: PATH length (539) within limits
+  [WARN] SYSTEM Missing Directories: 5 directory(s) in PATH do not exist
+      -> %SystemRoot%\system32
+      ...
+
+----------------------------------- Summary ------------------------------------
+  [OK]   12
+  [WARN] 4
+  [ERROR]  0
+
+[WARN] Doctor found WARNING(s) - PATH configuration has minor issues
+```
+
+**JSON Output:**
+```json
+{"scope":"both","checks":[{"scope":"user","check":"path_length","status":"OK","message":"PATH length (26) within limits","value":26},{"scope":"user","check":"missing_directories","status":"WARN","message":"3 directory(s) in PATH do not exist","details":["C:\\Apath","C:\\bpath","C:\\zpath"]},...],"summary":{"ok":12,"warn":4,"error":0}}
+```
+
+**Exit codes:**
+- `0` - All checks passed (OK only)
+- `1` - Any WARN or ERROR found
+
+**Use cases:**
+- Pre-deployment validation
+- CI/CD pipeline health checks
+- Troubleshooting PATH-related issues
+- Regular maintenance audits
+
+---
+
 ## Testing Guide
 
 ## Testing Guide
