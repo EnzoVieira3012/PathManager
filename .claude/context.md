@@ -243,11 +243,19 @@ Cada fase entrega CLI **usável independentemente**. Validação no Windows ante
 - **Tests**: 4 novos testes (unsorted, already_sorted, empty, case_insensitive) = **26 passing total**
 - **Branch**: `feature/phase1-sort` from `develop`
 
+### Completed (Phase 1.5)
+- ✅ `clear` - remove invalid (missing) PATH entries
+- **Implementation**: `PathManager.clear_path()` com dry-run, force, e confirmação interativa
+- **CLI**: `pathmanager clear [--dry-run] [--force] [--scope user|system]`
+- **Behavior**: Preview (dry-run), confirmação Y/n, force skip, broadcast WM_SETTINGCHANGE
+- **Tests**: 7 novos testes (dry_run, force, no_invalid, confirm_yes, confirm_no, keyboard_interrupt, empty) = **33 passing total**
+- **Branch**: `feature/phase1-clear` from `develop`
+
 ### In Progress
-- 🔄 **Task 1.5**: `clear` - remove invalid entries with confirmation
+- Phase 1 complete - all 5 tasks done
 
 ### Next
-- Task 1.5: `clear`
+- Phase 2: Environment Variables CRUD (`env list`, `env get`, `env set`, `env delete`, `env rename`)
 
 ---
 

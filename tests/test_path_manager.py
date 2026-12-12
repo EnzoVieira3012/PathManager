@@ -290,3 +290,95 @@ class TestPathManager:
 
         assert result == 0
         mock_write.assert_called_once_with("user", ["c:\\path1", "C:\\Path2", "C:\\Path3"])
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    @patch("pathmanager.path_manager.PathManager._write_path")
+    @patch("pathmanager.path_manager.Path.exists")
+    def test_clear_path_dry_run(self, mock_exists, mock_write, mock_read):
+        mock_read.return_value = ["C:\\ValidPath", "C:\\InvalidPath", "C:\\AnotherValid"]
+        mock_exists.side_effect = [True, False, True]
+
+        pm = PathManager()
+        result = pm.clear_path("user", dry_run=True)
+
+        assert result == 0
+        mock_write.assert_not_called()
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    @patch("pathmanager.path_manager.PathManager._write_path")
+    @patch("pathmanager.path_manager.Path.exists")
+    def test_clear_path_force(self, mock_exists, mock_write, mock_read):
+        mock_read.return_value = ["C:\\ValidPath", "C:\\InvalidPath", "C:\\AnotherValid"]
+        # Called twice: once to find missing, once to filter
+        mock_exists.side_effect = [True, False, True, True, False, True]
+
+        pm = PathManager()
+        result = pm.clear_path("user", dry_run=False, force=True)
+
+        assert result == 0
+        mock_write.assert_called_once_with("user", ["C:\\ValidPath", "C:\\AnotherValid"])
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    @patch("pathmanager.path_manager.PathManager._write_path")
+    @patch("pathmanager.path_manager.Path.exists")
+    def test_clear_path_no_invalid(self, mock_exists, mock_write, mock_read):
+        mock_read.return_value = ["C:\\ValidPath", "C:\\AnotherValid"]
+        mock_exists.return_value = True
+
+        pm = PathManager()
+        result = pm.clear_path("user")
+
+        assert result == 0
+        mock_write.assert_not_called()
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    @patch("pathmanager.path_manager.PathManager._write_path")
+    @patch("pathmanager.path_manager.Path.exists")
+    @patch("builtins.input", return_value="y")
+    def test_clear_path_confirm_yes(self, mock_input, mock_exists, mock_write, mock_read):
+        mock_read.return_value = ["C:\\ValidPath", "C:\\InvalidPath"]
+        # Called twice: once to find missing, once to filter
+        mock_exists.side_effect = [True, False, True, False]
+
+        pm = PathManager()
+        result = pm.clear_path("user", dry_run=False, force=False)
+
+        assert result == 0
+        mock_write.assert_called_once_with("user", ["C:\\ValidPath"])
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    @patch("pathmanager.path_manager.PathManager._write_path")
+    @patch("pathmanager.path_manager.Path.exists")
+    @patch("builtins.input", return_value="n")
+    def test_clear_path_confirm_no(self, mock_input, mock_exists, mock_write, mock_read):
+        mock_read.return_value = ["C:\\ValidPath", "C:\\InvalidPath"]
+        mock_exists.side_effect = [True, False]
+
+        pm = PathManager()
+        result = pm.clear_path("user", dry_run=False, force=False)
+
+        assert result == 0
+        mock_write.assert_not_called()
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    @patch("pathmanager.path_manager.PathManager._write_path")
+    @patch("pathmanager.path_manager.Path.exists")
+    @patch("builtins.input", side_effect=KeyboardInterrupt)
+    def test_clear_path_keyboard_interrupt(self, mock_input, mock_exists, mock_write, mock_read):
+        mock_read.return_value = ["C:\\ValidPath", "C:\\InvalidPath"]
+        mock_exists.side_effect = [True, False]
+
+        pm = PathManager()
+        result = pm.clear_path("user", dry_run=False, force=False)
+
+        assert result == 1
+        mock_write.assert_not_called()
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    def test_clear_path_empty(self, mock_read):
+        mock_read.return_value = []
+
+        pm = PathManager()
+        result = pm.clear_path("user")
+
+        assert result == 0

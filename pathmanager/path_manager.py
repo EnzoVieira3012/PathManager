@@ -234,3 +234,42 @@ class PathManager:
         print(f"{scope.capitalize()} PATH sorted alphabetically")
         print(f"Entries: {len(sorted_paths)}")
         return 0
+
+    def clear_path(self, scope: str, dry_run: bool = False, force: bool = False) -> int:
+        """Remove invalid (missing) PATH entries."""
+        paths = self._read_path(scope)
+
+        if not paths:
+            print(f"No entries in {scope} PATH")
+            return 0
+
+        # Find missing entries
+        missing = [(i, p) for i, p in enumerate(paths) if not Path(p).exists()]
+
+        if not missing:
+            print(f"No invalid entries found in {scope} PATH")
+            return 0
+
+        print(f"Invalid entries in {scope} PATH:")
+        for i, (idx, path) in enumerate(missing, 1):
+            print(f"  {i}. [{idx + 1}] {path}")
+
+        if dry_run:
+            print(f"\n[DRY RUN] Would remove {len(missing)} invalid entries")
+            return 0
+
+        if not force:
+            try:
+                confirm = input(f"\nRemove {len(missing)} invalid entries? [y/N]: ").strip().lower()
+                if confirm not in ('y', 'yes'):
+                    print("Cancelled")
+                    return 0
+            except (EOFError, KeyboardInterrupt):
+                print("\nCancelled")
+                return 1
+
+        # Remove missing entries (from end to preserve indices)
+        new_paths = [p for p in paths if Path(p).exists()]
+        self._write_path(scope, new_paths)
+        print(f"Removed {len(missing)} invalid entries from {scope} PATH")
+        return 0

@@ -251,6 +251,61 @@ User PATH is already sorted
 
 ---
 
+### `pathmanager clear`
+
+Remove invalid (missing) PATH entries.
+
+```bash
+# Dry run - show what would be removed
+pathmanager clear --dry-run
+
+# Remove invalid entries with confirmation
+pathmanager clear
+
+# Remove without confirmation (force)
+pathmanager clear --force
+
+# Target system PATH (requires admin)
+pathmanager clear --scope system --force
+```
+
+**Options:**
+- `--dry-run` - Show invalid entries without removing them
+- `--force` - Skip confirmation prompt
+- `--scope [user|system]` - Target scope (default: user)
+
+**Output (dry run):**
+```
+Invalid entries in user PATH:
+  1. [2] C:\OldPath\NotExists
+  2. [5] C:\Another\MissingPath
+
+[DRY RUN] Would remove 2 invalid entries
+```
+
+**Output (with confirmation):**
+```
+Invalid entries in user PATH:
+  1. [2] C:\OldPath\NotExists
+  2. [5] C:\Another\MissingPath
+
+Remove 2 invalid entries? [y/N]: y
+Removed 2 invalid entries from user PATH
+```
+
+**Behavior:**
+- Validates each entry against filesystem
+- Case-insensitive, trailing-slash normalized comparison
+- Dry-run mode for safe preview
+- Interactive confirmation (unless `--force`)
+- Broadcasts `WM_SETTINGCHANGE` after removal
+
+**Exit codes:**
+- `0` - Success (removed or nothing to remove)
+- `1` - Cancelled or error
+
+---
+
 ### `pathmanager backup`
 
 Backup current PATH to JSON file.
