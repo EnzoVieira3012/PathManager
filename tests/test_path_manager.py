@@ -382,3 +382,158 @@ class TestPathManager:
         result = pm.clear_path("user")
 
         assert result == 0
+
+    # --- Environment Variable Tests ---
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    def test_list_env_empty(self, mock_read):
+        mock_read.return_value = {}
+
+        pm = PathManager()
+        result = pm.list_env("user")
+
+        assert result == 0
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    def test_list_env_with_vars(self, mock_read):
+        mock_read.return_value = {"PATH": "C:\\Path1;C:\\Path2", "TEST_VAR": "test_value"}
+
+        pm = PathManager()
+        result = pm.list_env("user")
+
+        assert result == 0
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    def test_get_env_exists(self, mock_read):
+        mock_read.return_value = {"PATH": "C:\\Path1", "MY_VAR": "my_value"}
+
+        pm = PathManager()
+        result = pm.get_env("MY_VAR", "user")
+
+        assert result == 0
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    def test_get_env_case_insensitive(self, mock_read):
+        mock_read.return_value = {"My_Var": "my_value"}
+
+        pm = PathManager()
+        result = pm.get_env("my_var", "user")
+
+        assert result == 0
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    def test_get_env_not_found(self, mock_read):
+        mock_read.return_value = {"PATH": "C:\\Path1"}
+
+        pm = PathManager()
+        result = pm.get_env("NONEXISTENT", "user")
+
+        assert result == 1
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    @patch("pathmanager.path_manager.PathManager._write_env_var")
+    def test_set_env_new(self, mock_write, mock_read):
+        mock_read.return_value = {"PATH": "C:\\Path1"}
+
+        pm = PathManager()
+        result = pm.set_env("NEW_VAR", "new_value", "user")
+
+        assert result == 0
+        mock_write.assert_called_once_with("user", "NEW_VAR", "new_value")
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    @patch("pathmanager.path_manager.PathManager._write_env_var")
+    def test_set_env_update(self, mock_write, mock_read):
+        mock_read.return_value = {"PATH": "C:\\Path1", "OLD_VAR": "old_value"}
+
+        pm = PathManager()
+        result = pm.set_env("OLD_VAR", "new_value", "user")
+
+        assert result == 0
+        mock_write.assert_called_once_with("user", "OLD_VAR", "new_value")
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    @patch("pathmanager.path_manager.PathManager._write_env_var")
+    def test_set_env_update_case_insensitive(self, mock_write, mock_read):
+        mock_read.return_value = {"PATH": "C:\\Path1", "Old_Var": "old_value"}
+
+        pm = PathManager()
+        result = pm.set_env("old_var", "new_value", "user")
+
+        assert result == 0
+        mock_write.assert_called_once_with("user", "old_var", "new_value")
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    @patch("pathmanager.path_manager.PathManager._delete_env_var")
+    @patch("builtins.input", return_value="y")
+    def test_delete_env_confirm_yes(self, mock_input, mock_delete, mock_read):
+        mock_read.return_value = {"PATH": "C:\\Path1", "TEST_VAR": "test_value"}
+
+        pm = PathManager()
+        result = pm.delete_env("TEST_VAR", "user", force=False)
+
+        assert result == 0
+        mock_delete.assert_called_once_with("user", "TEST_VAR")
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    @patch("pathmanager.path_manager.PathManager._delete_env_var")
+    @patch("builtins.input", return_value="n")
+    def test_delete_env_confirm_no(self, mock_input, mock_delete, mock_read):
+        mock_read.return_value = {"PATH": "C:\\Path1", "TEST_VAR": "test_value"}
+
+        pm = PathManager()
+        result = pm.delete_env("TEST_VAR", "user", force=False)
+
+        assert result == 0
+        mock_delete.assert_not_called()
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    @patch("pathmanager.path_manager.PathManager._delete_env_var")
+    def test_delete_env_force(self, mock_delete, mock_read):
+        mock_read.return_value = {"PATH": "C:\\Path1", "TEST_VAR": "test_value"}
+
+        pm = PathManager()
+        result = pm.delete_env("TEST_VAR", "user", force=True)
+
+        assert result == 0
+        mock_delete.assert_called_once_with("user", "TEST_VAR")
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    def test_delete_env_not_found(self, mock_read):
+        mock_read.return_value = {"PATH": "C:\\Path1"}
+
+        pm = PathManager()
+        result = pm.delete_env("NONEXISTENT", "user")
+
+        assert result == 1
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    @patch("pathmanager.path_manager.PathManager._delete_env_var")
+    @patch("pathmanager.path_manager.PathManager._write_env_var")
+    def test_rename_env(self, mock_write, mock_delete, mock_read):
+        mock_read.return_value = {"PATH": "C:\\Path1", "OLD_VAR": "old_value"}
+
+        pm = PathManager()
+        result = pm.rename_env("OLD_VAR", "NEW_VAR", "user")
+
+        assert result == 0
+        mock_delete.assert_called_once_with("user", "OLD_VAR")
+        mock_write.assert_called_once_with("user", "NEW_VAR", "old_value")
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    def test_rename_env_not_found(self, mock_read):
+        mock_read.return_value = {"PATH": "C:\\Path1"}
+
+        pm = PathManager()
+        result = pm.rename_env("NONEXISTENT", "NEW_VAR", "user")
+
+        assert result == 1
+
+    @patch("pathmanager.path_manager.PathManager._read_env_vars")
+    def test_rename_env_target_exists(self, mock_read):
+        mock_read.return_value = {"PATH": "C:\\Path1", "OLD_VAR": "old_value", "NEW_VAR": "new_value"}
+
+        pm = PathManager()
+        result = pm.rename_env("OLD_VAR", "NEW_VAR", "user")
+
+        assert result == 1

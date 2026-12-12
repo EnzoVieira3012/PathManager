@@ -394,3 +394,61 @@ python -m pytest tests/ -v
 **Exit code:** <code>
 **Status:** ✅ PASS | ❌ FAIL | ⚠️ WARN | 🔍 INFO
 **Notes:** <observações, vulnerabilidades, comportamentos inesperados>
+
+---
+
+## Phase 2: Environment Variables - Test Results
+
+### Test 26: Env List - User environment variables
+```bash
+python -m pathmanager.cli env list
+```
+**Output:**
+```
+User environment variables:
+  IntelliJ IDEA=C:\Program Files\JetBrains\IntelliJ IDEA 2026.2.4\bin
+  NOTION_TOKEN=***REDACTED***
+  OneDrive=C:\Users\enzov\OneDrive
+  Path=C:\Users\enzov\AppData\Local\Microsoft\WindowsApps;C:\Users\enzov\AppData\Loc...
+  TEMP=%USERPROFILE%\AppData\Local\Temp
+  TMP=%USERPROFILE%\AppData\Local\Temp
+
+Total: 6 variables
+```
+**Exit code:** 0
+**Status:** ✅ PASS - Lista 6 variáveis com valores truncados
+
+---
+
+### Test 27: Env Get - Existing variable (PATH)
+```bash
+python -m pathmanager.cli env get Path
+```
+**Output:**
+```
+Path=C:\Users\enzov\AppData\Local\Microsoft\WindowsApps;C:\Users\enzov\AppData\Local\Programs;C:\Users\enzov\AppData\Local\Programs\Microsoft VS Code\bin;C:\Users\enzov\AppData\Local\Programs\Ollama
+```
+**Exit code:** 0
+**Status:** ✅ PASS - Retorna valor completo
+
+---
+
+### Test 28: Env Get - Case insensitive lookup
+```bash
+python -m pathmanager.cli env get path
+```
+**Output:**
+```
+Path=C:\Users\enzov\AppData\Local\Microsoft\WindowsApps;C:\Users\enzov\AppData\Local\Programs;C:\Users\enzov\AppData\Local\Programs\Microsoft VS Code\bin;C:\Users\enzov\AppData\Local\Programs\Ollama
+```
+**Exit code:** 0
+**Status:** ✅ PASS - Lookup case-insensitive funciona
+
+---
+
+### Test 29: Unit Tests - All 48 tests passing
+```bash
+python -m pytest tests/ -v
+```
+**Output:** 48 passed in 0.23s (15 new tests for env operations)
+**Status:** ✅ PASS - Cobertura: list, get, set, delete, rename (incluindo case-insensitive, force, confirm)

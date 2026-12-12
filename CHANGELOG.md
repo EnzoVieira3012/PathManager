@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `duplicates` command - Find duplicate PATH entries case-insensitive (Phase 1.3)
 - `sort` command - Sort PATH entries alphabetically (Phase 1.4)
 - `clear` command - Remove invalid (missing) PATH entries with dry-run and confirmation (Phase 1.5)
+- `env list` command - List all environment variables (Phase 2.1)
+- `env get` command - Get environment variable value (Phase 2.2)
+- `env set` command - Set/update environment variable (Phase 2.3)
+- `env delete` command - Delete environment variable (Phase 2.4)
+- `env rename` command - Rename environment variable (Phase 2.5)
 
 ### Changed
 - Comprehensive README.md with full command reference and testing guide

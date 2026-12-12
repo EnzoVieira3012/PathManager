@@ -111,6 +111,55 @@ def main() -> int:
         help="Skip confirmation prompt"
     )
 
+    # env command group
+    env_parser = subparsers.add_parser("env", help="Manage environment variables")
+    env_subparsers = env_parser.add_subparsers(dest="env_command", required=True)
+
+    # env list
+    env_list_parser = env_subparsers.add_parser("list", help="List all environment variables")
+    env_list_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="Environment scope (default: user)"
+    )
+
+    # env get
+    env_get_parser = env_subparsers.add_parser("get", help="Get environment variable value")
+    env_get_parser.add_argument("name", help="Variable name")
+    env_get_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="Environment scope (default: user)"
+    )
+
+    # env set
+    env_set_parser = env_subparsers.add_parser("set", help="Set environment variable")
+    env_set_parser.add_argument("name", help="Variable name")
+    env_set_parser.add_argument("value", help="Variable value")
+    env_set_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="Environment scope (default: user)"
+    )
+
+    # env delete
+    env_delete_parser = env_subparsers.add_parser("delete", help="Delete environment variable")
+    env_delete_parser.add_argument("name", help="Variable name")
+    env_delete_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="Environment scope (default: user)"
+    )
+    env_delete_parser.add_argument(
+        "--force", action="store_true",
+        help="Skip confirmation prompt"
+    )
+
+    # env rename
+    env_rename_parser = env_subparsers.add_parser("rename", help="Rename environment variable")
+    env_rename_parser.add_argument("old_name", help="Current variable name")
+    env_rename_parser.add_argument("new_name", help="New variable name")
+    env_rename_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="Environment scope (default: user)"
+    )
+
     args = parser.parse_args()
 
     pm = PathManager()
@@ -136,6 +185,17 @@ def main() -> int:
             return pm.sort_path(args.scope)
         elif args.command == "clear":
             return pm.clear_path(args.scope, args.dry_run, args.force)
+        elif args.command == "env":
+            if args.env_command == "list":
+                return pm.list_env(args.scope)
+            elif args.env_command == "get":
+                return pm.get_env(args.name, args.scope)
+            elif args.env_command == "set":
+                return pm.set_env(args.name, args.value, args.scope)
+            elif args.env_command == "delete":
+                return pm.delete_env(args.name, args.scope, args.force)
+            elif args.env_command == "rename":
+                return pm.rename_env(args.old_name, args.new_name, args.scope)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
