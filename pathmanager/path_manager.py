@@ -177,6 +177,60 @@ class PathManager:
         print(f"Undone last change to {scope} PATH ({len(paths_to_restore)} entries restored)")
         return 0
 
+    def history(self, scope: str, limit: int = 20) -> int:
+        """Show history of PATH modifications."""
+        history_file = self._history_dir / f"{scope}_history.json"
+
+        if not history_file.exists():
+            print(f"No history found for {scope} scope")
+            return 0
+
+        try:
+            history = json.loads(history_file.read_text())
+        except (json.JSONDecodeError, OSError) as e:
+            print(f"Error reading history: {e}", file=sys.stderr)
+            return 1
+
+        if not history:
+            print(f"No history entries for {scope} scope")
+            return 0
+
+        # Show most recent first
+        history = list(reversed(history))
+
+        if limit > 0:
+            history = history[:limit]
+
+        print(f"PATH History ({scope} scope, showing {len(history)} entries):")
+        print()
+
+        for i, entry in enumerate(history, 1):
+            timestamp = entry.get("timestamp", "unknown")
+            paths = entry.get("paths", [])
+            checksum = entry.get("checksum", "no-checksum")
+
+            # Format timestamp for readability
+            try:
+                from datetime import datetime
+                dt = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+                formatted_time = dt.strftime("%Y-%m-%d %H:%M:%S UTC")
+            except (ValueError, AttributeError):
+                formatted_time = timestamp
+
+            print(f"  {i}. [{formatted_time}]")
+            print(f"      Entries: {len(paths)}")
+            print(f"      Checksum: {checksum}")
+
+            # Show first few paths
+            if paths:
+                for j, path in enumerate(paths[:3]):
+                    print(f"        {path}")
+                if len(paths) > 3:
+                    print(f"        ... and {len(paths) - 3} more")
+            print()
+
+        return 0
+
     def _broadcast_env_change(self) -> None:
         """Broadcast WM_SETTINGCHANGE to notify apps of PATH change."""
         import ctypes

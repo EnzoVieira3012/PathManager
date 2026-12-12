@@ -745,6 +745,65 @@ Undone last change to user PATH (3 entries restored)
 
 ---
 
+### `pathmanager history`
+
+Show history of PATH modifications with timestamps and details.
+
+```bash
+# Show user PATH history (last 20 entries)
+pathmanager history
+
+# Show system PATH history (requires admin)
+pathmanager history --scope system
+
+# Show more entries
+pathmanager history --limit 50
+
+# Show all entries
+pathmanager history --limit 0
+```
+
+**Output:**
+```
+PATH History (user scope, showing 20 entries):
+
+  1. [2024-01-15 14:30:22 UTC]
+      Entries: 5
+      Checksum: sha256:a1b2c3d4...
+      C:\Windows\System32
+      C:\Program Files\Git\bin
+      C:\Tools
+      ... and 2 more
+
+  2. [2024-01-15 14:25:10 UTC]
+      Entries: 4
+      Checksum: sha256:e5f6g7h8...
+      C:\Windows\System32
+      C:\Program Files\Git\bin
+      C:\Tools
+      C:\Users\user\.cargo\bin
+```
+
+**Features:**
+- Shows timestamp, entry count, checksum, and path preview (first 3 paths)
+- Most recent entries shown first
+- Configurable limit (default: 20, use 0 for all)
+- Separate history per scope (user/system)
+- Works without admin for user scope
+
+**Exit codes:**
+- `0` - Success (even if no history found)
+- `1` - Error reading history file
+
+**History Storage:**
+- Persisted in `%APPDATA%\PathManager\history\`
+- Files: `user_history.json`, `system_history.json`
+- Auto-saved before each modifying operation (`add`, `remove`, `sort`, `clear`)
+- Up to 50 entries per scope (oldest discarded)
+- Survives process restart and system reboot
+
+---
+
 ## Testing Guide
 
 ### Manual Testing Checklist
@@ -773,6 +832,9 @@ Undone last change to user PATH (3 entries restored)
 | `diff backup1.json backup2.json` | Different backups | Lists added/removed, exit 1 |
 | `undo` | After add/remove/sort/clear | "Undone last change", exit 0 |
 | `undo --scope system` | No history (admin) | "No history found", exit 1 |
+| `history` | After modifications | Shows timestamps, entry counts, paths |
+| `history --limit 5` | Limit output | Shows only 5 most recent entries |
+| `history --scope system` | No history (admin) | "No history found" |
 
 ### Running Unit Tests
 

@@ -100,6 +100,17 @@ def create_parser() -> argparse.ArgumentParser:
         help="PATH scope (default: user)"
     )
 
+    # history command
+    history_parser = subparsers.add_parser("history", help="Show PATH modification history")
+    history_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="PATH scope (default: user)"
+    )
+    history_parser.add_argument(
+        "--limit", type=int, default=20,
+        help="Maximum number of entries to show (default: 20, 0 for all)"
+    )
+
     # contains command
     contains_parser = subparsers.add_parser("contains", help="Check if directory exists in PATH")
     contains_parser.add_argument("path", type=Path, help="Directory to check")
@@ -290,6 +301,9 @@ def main() -> int:
 
         elif args.command == "undo":
             return pm.undo(args.scope)
+
+        elif args.command == "history":
+            return pm.history(args.scope, args.limit)
 
         elif args.command == "contains":
             paths = pm._read_path(args.scope)
