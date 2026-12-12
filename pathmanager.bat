@@ -1,5 +1,11 @@
 @echo off
 REM PathManager CLI wrapper - uses full Python path
+REM Force cmd.exe if run from PowerShell
+if not "%COMSPEC%"=="" if not "cmd.exe"=="%~nxc" (
+    cmd /c "%~f0" %*
+    exit /b
+)
+
 set PYTHON="C:\Users\enzov\AppData\Local\Programs\Python\Python312\python.exe"
 
 if "%~1"=="" (
