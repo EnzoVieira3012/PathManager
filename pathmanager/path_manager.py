@@ -4,6 +4,7 @@ import os
 import sys
 import json
 import hashlib
+import ctypes
 import winreg
 from datetime import datetime
 from pathlib import Path
@@ -62,6 +63,22 @@ class PathManager:
         self._user_hkey = winreg.HKEY_CURRENT_USER
         self._system_hkey = winreg.HKEY_LOCAL_MACHINE
 
+    @staticmethod
+    def is_admin() -> bool:
+        """Check if current process has elevated administrator token."""
+        try:
+            return ctypes.windll.shell32.IsUserAnAdmin()
+        except Exception:
+            return False
+
+    def require_admin(self, scope: str) -> None:
+        """Raise AdminRequiredError if scope is system and not elevated."""
+        if scope == "system" and not self.is_admin():
+            raise AdminRequiredError(
+                "Administrator privileges required for system scope. "
+                "Please reopen terminal as Administrator."
+            )
+
     def _get_registry_key(self, scope: str, write: bool = False):
         """Get registry key for PATH."""
         if scope == "user":
@@ -87,6 +104,7 @@ class PathManager:
 
     def _write_path(self, scope: str, paths: List[str]) -> None:
         """Write PATH entries to registry."""
+        self.require_admin(scope)
         try:
             with self._get_registry_key(scope, write=True) as key:
                 winreg.SetValueEx(key, self.PATH_VALUE_NAME, 0, winreg.REG_EXPAND_SZ, ";".join(paths))
@@ -123,6 +141,7 @@ class PathManager:
 
     def add_path(self, path: Path, scope: str, validate: bool = True) -> int:
         """Add directory to PATH."""
+        self.require_admin(scope)
         path_str = str(path.resolve())
 
         if validate and not path.exists():
@@ -340,6 +359,7 @@ class PathManager:
 
     def clear_path(self, scope: str, dry_run: bool = False, force: bool = False) -> int:
         """Remove invalid (missing) PATH entries."""
+        self.require_admin(scope)
         paths = self._read_path(scope)
 
         if not paths:
@@ -412,6 +432,7 @@ class PathManager:
 
     def _write_env_var(self, scope: str, name: str, value: str) -> None:
         """Write a single environment variable to registry."""
+        self.require_admin(scope)
         try:
             with self._get_env_registry_key(scope, write=True) as key:
                 winreg.SetValueEx(key, name, 0, winreg.REG_EXPAND_SZ, value)
@@ -421,6 +442,7 @@ class PathManager:
 
     def _delete_env_var(self, scope: str, name: str) -> None:
         """Delete an environment variable from registry."""
+        self.require_admin(scope)
         try:
             with self._get_env_registry_key(scope, write=True) as key:
                 winreg.DeleteValue(key, name)
@@ -466,6 +488,7 @@ class PathManager:
 
     def set_env(self, name: str, value: str, scope: str) -> int:
         """Set an environment variable."""
+        self.require_admin(scope)
         env_vars = self._read_env_vars(scope)
 
         # Check if exists (case-insensitive)
@@ -485,6 +508,7 @@ class PathManager:
 
     def delete_env(self, name: str, scope: str, force: bool = False) -> int:
         """Delete an environment variable."""
+        self.require_admin(scope)
         env_vars = self._read_env_vars(scope)
 
         # Find actual key name (case-insensitive)
@@ -514,6 +538,7 @@ class PathManager:
 
     def rename_env(self, old_name: str, new_name: str, scope: str) -> int:
         """Rename an environment variable."""
+        self.require_admin(scope)
         env_vars = self._read_env_vars(scope)
 
         # Find actual old key name (case-insensitive)

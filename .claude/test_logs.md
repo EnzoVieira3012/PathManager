@@ -610,3 +610,52 @@ python -m pytest tests/ -v
 ```
 **Output:** 53 passed in 0.26s
 **Status:** ✅ PASS - Existing tests cover force/confirm behavior
+---
+
+## Phase 3.3: Admin Detection - Test Results
+
+### Test 44: Admin Detection - `is_admin()` returns False in non-elevated terminal
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\python.exe -m pathmanager.cli add "C:\Test" --scope system
+```
+**Output:**
+```
+Error: Administrator privileges required for system scope. Please reopen terminal as Administrator.
+```
+**Exit code:** 1
+**Status:** ✅ PASS - `is_admin()` correctly detects non-elevated terminal
+
+---
+
+### Test 45: Admin Detection - System scope operations blocked without elevation
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\python.exe -m pathmanager.cli env set TEST_VAR "test_value" --scope system
+```
+**Output:**
+```
+Error: Administrator privileges required for system scope. Please reopen terminal as Administrator.
+```
+**Exit code:** 1
+**Status:** ✅ PASS - All system scope operations blocked: add, set, delete, env set, env delete, env rename, clear
+
+---
+
+### Test 46: Admin Detection - User scope operations work without elevation
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\python.exe -m pathmanager.cli add "C:\Windows" --scope user
+```
+**Output:**
+```
+Added to user PATH: C:\Windows
+```
+**Exit code:** 0
+**Status:** ✅ PASS - User scope operations allowed without elevation
+
+---
+
+### Test 47: Admin Detection - Unit Tests - All 63 tests passing
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\python.exe -m pytest tests/ -v
+```
+**Output:** 63 passed in 0.26s (10 new tests for admin detection)
+**Status:** ✅ PASS - Coverage: is_admin true/false, require_admin user scope ok, require_admin system scope raises/ok, all 5 system scope operations require admin
