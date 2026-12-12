@@ -96,6 +96,21 @@ def main() -> int:
         help="PATH scope (default: user)"
     )
 
+    # clear command
+    clear_parser = subparsers.add_parser("clear", help="Remove invalid (missing) PATH entries")
+    clear_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="PATH scope (default: user)"
+    )
+    clear_parser.add_argument(
+        "--dry-run", action="store_true",
+        help="Show what would be removed without making changes"
+    )
+    clear_parser.add_argument(
+        "--force", action="store_true",
+        help="Skip confirmation prompt"
+    )
+
     args = parser.parse_args()
 
     pm = PathManager()
@@ -119,6 +134,8 @@ def main() -> int:
             return pm.find_duplicates(args.scope)
         elif args.command == "sort":
             return pm.sort_path(args.scope)
+        elif args.command == "clear":
+            return pm.clear_path(args.scope, args.dry_run, args.force)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1

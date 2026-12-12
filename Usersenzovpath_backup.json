@@ -1,0 +1,13 @@
+{
+  "scope": "user",
+  "paths": [
+    "C:\\Users\\enzov\\AppData\\Local\\Microsoft\\WindowsApps",
+    "C:\\Users\\enzov\\.local\\bin",
+    "C:\\Users\\enzov\\bin",
+    "C:\\Users\\enzov\\AppData\\Local\\Programs",
+    "C:\\Invalid<Path>",
+    "C:\\Users\\enzov\\AppData\\Local\\Programs\\Ollama",
+    "C:\\Users\\enzov\\AppData\\Local\\Programs\\Microsoft VS Code\\bin",
+    "C:\\Users\\enzov\\test_path"
+  ]
+}
