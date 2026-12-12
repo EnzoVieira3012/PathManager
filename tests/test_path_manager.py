@@ -143,3 +143,39 @@ class TestPathManager:
             assert result == 1
         finally:
             tmp_path.unlink(missing_ok=True)
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    def test_contains_path_found(self, mock_read):
+        mock_read.return_value = ["C:\\Path1", "C:\\Path2"]
+
+        pm = PathManager()
+        result = pm.contains_path(Path("C:\\Path1"), "user")
+
+        assert result == 0
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    def test_contains_path_not_found(self, mock_read):
+        mock_read.return_value = ["C:\\Path1", "C:\\Path2"]
+
+        pm = PathManager()
+        result = pm.contains_path(Path("C:\\Path3"), "user")
+
+        assert result == 1
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    def test_contains_path_case_insensitive(self, mock_read):
+        mock_read.return_value = ["C:\\Path1"]
+
+        pm = PathManager()
+        result = pm.contains_path(Path("c:\\path1"), "user")
+
+        assert result == 0
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    def test_contains_path_trailing_slash(self, mock_read):
+        mock_read.return_value = ["C:\\Path1\\"]
+
+        pm = PathManager()
+        result = pm.contains_path(Path("C:\\Path1"), "user")
+
+        assert result == 0

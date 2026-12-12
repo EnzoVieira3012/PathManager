@@ -67,6 +67,14 @@ def main() -> int:
         help="PATH scope (default: user)"
     )
 
+    # contains command
+    contains_parser = subparsers.add_parser("contains", help="Check if directory exists in PATH")
+    contains_parser.add_argument("path", type=Path, help="Directory to check")
+    contains_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="PATH scope (default: user)"
+    )
+
     args = parser.parse_args()
 
     pm = PathManager()
@@ -82,6 +90,8 @@ def main() -> int:
             return pm.backup(args.scope, args.output)
         elif args.command == "restore":
             return pm.restore(args.backup_file, args.scope)
+        elif args.command == "contains":
+            return pm.contains_path(args.path, args.scope)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
