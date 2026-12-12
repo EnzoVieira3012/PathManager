@@ -161,3 +161,23 @@ class PathManager:
         else:
             print(f"Not found in {scope} PATH: {path_str}")
             return 1
+
+    def check_path(self, scope: str) -> int:
+        """Check PATH entries for validity (existence on filesystem)."""
+        paths = self._read_path(scope)
+
+        if not paths:
+            print(f"No entries in {scope} PATH")
+            return 0
+
+        print(f"{scope.capitalize()} PATH validation:")
+        missing_count = 0
+        for i, path in enumerate(paths, 1):
+            exists = Path(path).exists()
+            status = "[OK]" if exists else "[MISSING]"
+            if not exists:
+                missing_count += 1
+            print(f"  {i:3d}. [{status}] {path}")
+
+        print(f"\nSummary: {len(paths)} total, {missing_count} missing, {len(paths) - missing_count} valid")
+        return 1 if missing_count > 0 else 0
