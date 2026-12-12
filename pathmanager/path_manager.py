@@ -62,6 +62,8 @@ class PathManager:
     def __init__(self):
         self._user_hkey = winreg.HKEY_CURRENT_USER
         self._system_hkey = winreg.HKEY_LOCAL_MACHINE
+        self._history_dir = Path(os.environ.get("APPDATA", Path.home())) / "PathManager" / "history"
+        self._history_dir.mkdir(parents=True, exist_ok=True)
 
     @staticmethod
     def is_admin() -> bool:
@@ -114,6 +116,67 @@ class PathManager:
         # Broadcast environment change
         self._broadcast_env_change()
 
+    def _save_history(self, scope: str, paths: List[str]) -> None:
+        """Save PATH state to history stack before modification."""
+        import datetime
+        timestamp = datetime.datetime.utcnow().isoformat() + "Z"
+        history_file = self._history_dir / f"{scope}_history.json"
+
+        entry = {
+            "timestamp": timestamp,
+            "scope": scope,
+            "paths": paths,
+            "checksum": f"sha256:{self._compute_checksum({'paths': paths})}"
+        }
+
+        history = []
+        if history_file.exists():
+            try:
+                history = json.loads(history_file.read_text())
+            except (json.JSONDecodeError, OSError):
+                history = []
+
+        history.append(entry)
+        # Keep only last 50 entries
+        if len(history) > 50:
+            history = history[-50:]
+
+        history_file.write_text(json.dumps(history, indent=2))
+
+    def undo(self, scope: str) -> int:
+        """Undo last PATH modification by restoring from history."""
+        history_file = self._history_dir / f"{scope}_history.json"
+
+        if not history_file.exists():
+            print(f"No history found for {scope} scope", file=sys.stderr)
+            return 1
+
+        try:
+            history = json.loads(history_file.read_text())
+        except (json.JSONDecodeError, OSError) as e:
+            print(f"Error reading history: {e}", file=sys.stderr)
+            return 1
+
+        if not history:
+            print(f"No history entries for {scope} scope", file=sys.stderr)
+            return 1
+
+        # Pop last entry (most recent)
+        last_entry = history.pop()
+        paths_to_restore = last_entry.get("paths", [])
+
+        try:
+            self._write_path(scope, paths_to_restore)
+        except RuntimeError as e:
+            print(f"Failed to restore PATH: {e}", file=sys.stderr)
+            return 1
+
+        # Save updated history
+        history_file.write_text(json.dumps(history, indent=2))
+
+        print(f"Undone last change to {scope} PATH ({len(paths_to_restore)} entries restored)")
+        return 0
+
     def _broadcast_env_change(self) -> None:
         """Broadcast WM_SETTINGCHANGE to notify apps of PATH change."""
         import ctypes
@@ -155,6 +218,9 @@ class PathManager:
             print(f"Path already in {scope} PATH: {path_str}")
             return 0
 
+        # Save history before modification
+        self._save_history(scope, paths)
+
         paths.append(path_str)
         self._write_path(scope, paths)
         print(f"Added to {scope} PATH: {path_str}")
@@ -171,6 +237,9 @@ class PathManager:
         if len(paths) == original_len:
             print(f"Path not found in {scope} PATH: {path_str}")
             return 1
+
+        # Save history before modification
+        self._save_history(scope, self._read_path(scope))
 
         self._write_path(scope, paths)
         print(f"Removed from {scope} PATH: {path_str}")
@@ -352,6 +421,9 @@ class PathManager:
             print(f"{scope.capitalize()} PATH is already sorted")
             return 0
 
+        # Save history before modification
+        self._save_history(scope, paths)
+
         self._write_path(scope, sorted_paths)
         print(f"{scope.capitalize()} PATH sorted alphabetically")
         print(f"Entries: {len(sorted_paths)}")
@@ -390,6 +462,9 @@ class PathManager:
             except (EOFError, KeyboardInterrupt):
                 print("\nCancelled")
                 return 1
+
+        # Save history before modification
+        self._save_history(scope, paths)
 
         # Remove missing entries (from end to preserve indices)
         new_paths = [p for p in paths if Path(p).exists()]

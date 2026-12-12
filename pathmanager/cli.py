@@ -93,6 +93,13 @@ def create_parser() -> argparse.ArgumentParser:
     diff_parser.add_argument("backup_file1", type=Path, help="First backup file")
     diff_parser.add_argument("backup_file2", type=Path, help="Second backup file")
 
+    # undo command
+    undo_parser = subparsers.add_parser("undo", help="Undo last PATH modification")
+    undo_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="PATH scope (default: user)"
+    )
+
     # contains command
     contains_parser = subparsers.add_parser("contains", help="Check if directory exists in PATH")
     contains_parser.add_argument("path", type=Path, help="Directory to check")
@@ -280,6 +287,9 @@ def main() -> int:
                 # For now, diff only works in visual mode
                 pass
             return result
+
+        elif args.command == "undo":
+            return pm.undo(args.scope)
 
         elif args.command == "contains":
             paths = pm._read_path(args.scope)
