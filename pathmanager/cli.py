@@ -75,6 +75,13 @@ def main() -> int:
         help="PATH scope (default: user)"
     )
 
+    # check command
+    check_parser = subparsers.add_parser("check", help="Validate PATH entries (check filesystem existence)")
+    check_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="PATH scope (default: user)"
+    )
+
     args = parser.parse_args()
 
     pm = PathManager()
@@ -92,6 +99,8 @@ def main() -> int:
             return pm.restore(args.backup_file, args.scope)
         elif args.command == "contains":
             return pm.contains_path(args.path, args.scope)
+        elif args.command == "check":
+            return pm.check_path(args.scope)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1

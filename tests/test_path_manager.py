@@ -179,3 +179,36 @@ class TestPathManager:
         result = pm.contains_path(Path("C:\\Path1"), "user")
 
         assert result == 0
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    @patch("pathmanager.path_manager.Path.exists")
+    def test_check_path_all_valid(self, mock_exists, mock_read):
+        mock_read.return_value = ["C:\\Path1", "C:\\Path2"]
+        mock_exists.return_value = True
+
+        pm = PathManager()
+        result = pm.check_path("user")
+
+        assert result == 0
+        assert mock_exists.call_count == 2
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    @patch("pathmanager.path_manager.Path.exists")
+    def test_check_path_some_missing(self, mock_exists, mock_read):
+        mock_read.return_value = ["C:\\Path1", "C:\\Path2", "C:\\Path3"]
+        mock_exists.side_effect = [True, False, True]
+
+        pm = PathManager()
+        result = pm.check_path("user")
+
+        assert result == 1
+        assert mock_exists.call_count == 3
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    def test_check_path_empty(self, mock_read):
+        mock_read.return_value = []
+
+        pm = PathManager()
+        result = pm.check_path("user")
+
+        assert result == 0

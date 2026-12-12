@@ -219,8 +219,16 @@ Cada fase entrega CLI **usável independentemente**. Validação no Windows ante
 - **Commit**: `a7f6a32` - feat: add contains command
 - **Push**: `origin/feature/phase1-contains`
 
+### Completed (Phase 1.2)
+- ✅ `check` - list invalid/missing PATH entries
+- **Implementation**: `PathManager.check_path()` valida existência no filesystem
+- **CLI**: `pathmanager check [--scope user|system]`
+- **Exit code**: 0 se todas válidas, 1 se houver missing
+- **Tests**: 3 novos testes (all_valid, some_missing, empty) = **18 passing total**
+- **Branch**: `feature/phase1-check` from `develop`
+
 ### In Progress
-- 🔄 **Task 1.2**: `check` - list invalid/missing PATH entries
+- 🔄 **Task 1.3**: `duplicates` - find duplicate entries
 
 ### Next
 - Task 1.3: `duplicates`

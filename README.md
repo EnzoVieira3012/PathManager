@@ -23,6 +23,9 @@ pathmanager remove "C:\MyTools"
 # Check if directory exists in PATH
 pathmanager contains "C:\Python312"
 
+# Validate PATH entries (check filesystem existence)
+pathmanager check
+
 # Backup PATH to file
 pathmanager backup -o path_backup.json
 
