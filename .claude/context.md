@@ -227,11 +227,18 @@ Cada fase entrega CLI **usável independentemente**. Validação no Windows ante
 - **Tests**: 3 novos testes (all_valid, some_missing, empty) = **18 passing total**
 - **Branch**: `feature/phase1-check` from `develop`
 
+### Completed (Phase 1.3)
+- ✅ `duplicates` - find duplicate PATH entries
+- **Implementation**: `PathManager.find_duplicates()` case-insensitive + trailing slash normalization
+- **CLI**: `pathmanager duplicates [--scope user|system]`
+- **Exit code**: 0 sem duplicatas, 1 com duplicatas
+- **Tests**: 4 novos testes (none, case_insensitive, multiple, empty) = **22 passing total**
+- **Branch**: `feature/phase1-duplicates` from `develop`
+
 ### In Progress
-- 🔄 **Task 1.3**: `duplicates` - find duplicate entries
+- 🔄 **Task 1.4**: `sort` - alphabetically sort PATH
 
 ### Next
-- Task 1.3: `duplicates`
 - Task 1.4: `sort`
 - Task 1.5: `clear`
 

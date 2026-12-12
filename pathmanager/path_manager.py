@@ -181,3 +181,36 @@ class PathManager:
 
         print(f"\nSummary: {len(paths)} total, {missing_count} missing, {len(paths) - missing_count} valid")
         return 1 if missing_count > 0 else 0
+
+    def find_duplicates(self, scope: str) -> int:
+        """Find duplicate entries in PATH (case-insensitive)."""
+        paths = self._read_path(scope)
+
+        if not paths:
+            print(f"No entries in {scope} PATH")
+            return 0
+
+        # Track seen paths (normalized) and their indices
+        seen: dict[str, list[int]] = {}
+        for i, path in enumerate(paths):
+            norm = path.rstrip("\\/").lower()
+            if norm not in seen:
+                seen[norm] = []
+            seen[norm].append(i)
+
+        # Find duplicates
+        duplicates = {norm: indices for norm, indices in seen.items() if len(indices) > 1}
+
+        if not duplicates:
+            print(f"No duplicates found in {scope} PATH")
+            return 0
+
+        print(f"Duplicates in {scope} PATH:")
+        for norm, indices in duplicates.items():
+            print(f"  Path: {paths[indices[0]]}")
+            for idx in indices:
+                print(f"    Entry {idx + 1}: {paths[idx]}")
+
+        total_dupes = sum(len(v) - 1 for v in duplicates.values())
+        print(f"\nTotal: {len(duplicates)} duplicate paths, {total_dupes} extra entries")
+        return 1

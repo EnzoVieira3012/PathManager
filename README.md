@@ -26,6 +26,9 @@ pathmanager contains "C:\Python312"
 # Validate PATH entries (check filesystem existence)
 pathmanager check
 
+# Find duplicate PATH entries
+pathmanager duplicates
+
 # Backup PATH to file
 pathmanager backup -o path_backup.json
 

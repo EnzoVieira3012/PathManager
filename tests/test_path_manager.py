@@ -212,3 +212,39 @@ class TestPathManager:
         result = pm.check_path("user")
 
         assert result == 0
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    def test_find_duplicates_none(self, mock_read):
+        mock_read.return_value = ["C:\\Path1", "C:\\Path2", "C:\\Path3"]
+
+        pm = PathManager()
+        result = pm.find_duplicates("user")
+
+        assert result == 0
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    def test_find_duplicates_case_insensitive(self, mock_read):
+        mock_read.return_value = ["C:\\Path1", "c:\\path1", "C:\\Path2"]
+
+        pm = PathManager()
+        result = pm.find_duplicates("user")
+
+        assert result == 1
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    def test_find_duplicates_multiple(self, mock_read):
+        mock_read.return_value = ["C:\\Path1", "c:\\path1", "C:\\Path2", "C:\\Path2\\", "C:\\Path3"]
+
+        pm = PathManager()
+        result = pm.find_duplicates("user")
+
+        assert result == 1
+
+    @patch("pathmanager.path_manager.PathManager._read_path")
+    def test_find_duplicates_empty(self, mock_read):
+        mock_read.return_value = []
+
+        pm = PathManager()
+        result = pm.find_duplicates("user")
+
+        assert result == 0

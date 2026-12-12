@@ -82,6 +82,13 @@ def main() -> int:
         help="PATH scope (default: user)"
     )
 
+    # duplicates command
+    duplicates_parser = subparsers.add_parser("duplicates", help="Find duplicate PATH entries")
+    duplicates_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="PATH scope (default: user)"
+    )
+
     args = parser.parse_args()
 
     pm = PathManager()
@@ -101,6 +108,8 @@ def main() -> int:
             return pm.contains_path(args.path, args.scope)
         elif args.command == "check":
             return pm.check_path(args.scope)
+        elif args.command == "duplicates":
+            return pm.find_duplicates(args.scope)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
