@@ -111,6 +111,29 @@ def create_parser() -> argparse.ArgumentParser:
         help="Maximum number of entries to show (default: 20, 0 for all)"
     )
 
+    # profile command
+    profile_parser = subparsers.add_parser("profile", help="Manage named PATH profiles")
+    profile_subparsers = profile_parser.add_subparsers(dest="profile_action", required=True)
+
+    profile_save = profile_subparsers.add_parser("save", help="Save current PATH as named profile")
+    profile_save.add_argument("name", help="Profile name")
+    profile_save.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="PATH scope (default: user)"
+    )
+
+    profile_load = profile_subparsers.add_parser("load", help="Load PATH from named profile")
+    profile_load.add_argument("name", help="Profile name")
+    profile_load.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="PATH scope (default: user)"
+    )
+
+    profile_list = profile_subparsers.add_parser("list", help="List all saved profiles")
+
+    profile_delete = profile_subparsers.add_parser("delete", help="Delete a saved profile")
+    profile_delete.add_argument("name", help="Profile name")
+
     # contains command
     contains_parser = subparsers.add_parser("contains", help="Check if directory exists in PATH")
     contains_parser.add_argument("path", type=Path, help="Directory to check")
@@ -304,6 +327,23 @@ def main() -> int:
 
         elif args.command == "history":
             return pm.history(args.scope, args.limit)
+
+        elif args.command == "profile":
+            if args.profile_action == "save":
+                return pm.profile_save(args.name, args.scope)
+            elif args.profile_action == "load":
+                return pm.profile_load(args.name, args.scope)
+            elif args.profile_action == "list":
+                result = pm.profile_list(json_output=args.json)
+                if args.json and isinstance(result, list):
+                    print_json_result(ui, {"profiles": result})
+                    return 0
+                return result if isinstance(result, int) else 0
+            elif args.profile_action == "delete":
+                return pm.profile_delete(args.name)
+            else:
+                print(f"Unknown profile action: {args.profile_action}", file=sys.stderr)
+                return 1
 
         elif args.command == "contains":
             paths = pm._read_path(args.scope)

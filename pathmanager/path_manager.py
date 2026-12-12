@@ -231,6 +231,149 @@ class PathManager:
 
         return 0
 
+    def _get_profiles_dir(self) -> Path:
+        """Get profiles directory, creating if needed."""
+        profiles_dir = self._history_dir / "profiles"
+        profiles_dir.mkdir(parents=True, exist_ok=True)
+        return profiles_dir
+
+    def profile_save(self, name: str, scope: str = "user") -> int:
+        """Save current PATH as a named profile."""
+        profiles_dir = self._get_profiles_dir()
+        profile_file = profiles_dir / f"{name}.json"
+
+        paths = self._read_path(scope)
+
+        profile_data = {
+            "name": name,
+            "scope": scope,
+            "paths": paths,
+            "created_at": datetime.utcnow().isoformat() + "Z",
+        }
+        profile_data["checksum"] = f"sha256:{self._compute_checksum(profile_data)}"
+
+        if profile_file.exists():
+            print(f"Profile '{name}' already exists. Use a different name or delete first.", file=sys.stderr)
+            return 1
+
+        try:
+            profile_file.write_text(json.dumps(profile_data, indent=2))
+        except OSError as e:
+            print(f"Error saving profile: {e}", file=sys.stderr)
+            return 1
+
+        print(f"Saved profile '{name}' ({scope} scope, {len(paths)} entries)")
+        return 0
+
+    def profile_load(self, name: str, scope: str = "user") -> int:
+        """Load PATH from a named profile."""
+        profiles_dir = self._get_profiles_dir()
+        profile_file = profiles_dir / f"{name}.json"
+
+        if not profile_file.exists():
+            print(f"Profile '{name}' not found", file=sys.stderr)
+            return 1
+
+        try:
+            content = profile_file.read_text()
+            profile_data = json.loads(content)
+        except (json.JSONDecodeError, OSError) as e:
+            print(f"Error reading profile: {e}", file=sys.stderr)
+            return 1
+
+        # Validate checksum
+        expected_checksum = profile_data.get("checksum", "")
+        computed_checksum = f"sha256:{self._compute_checksum(profile_data)}"
+        if expected_checksum != computed_checksum:
+            print(f"Profile '{name}' checksum mismatch - data may be corrupted", file=sys.stderr)
+            return 1
+
+        # Check scope compatibility
+        profile_scope = profile_data.get("scope", "user")
+        if profile_scope != scope:
+            print(f"Warning: Profile '{name}' was saved with scope '{profile_scope}', loading to '{scope}'")
+
+        paths = profile_data.get("paths", [])
+
+        try:
+            self._write_path(scope, paths)
+        except RuntimeError as e:
+            print(f"Failed to restore PATH: {e}", file=sys.stderr)
+            return 1
+
+        print(f"Loaded profile '{name}' ({len(paths)} entries restored to {scope} PATH)")
+        return 0
+
+    def profile_list(self, json_output: bool = False) -> int | list:
+        """List all saved profiles."""
+        profiles_dir = self._get_profiles_dir()
+
+        if not profiles_dir.exists():
+            if json_output:
+                return []
+            print("No profiles found")
+            return 0
+
+        profiles = []
+        for profile_file in profiles_dir.glob("*.json"):
+            try:
+                content = profile_file.read_text()
+                profile_data = json.loads(content)
+                profiles.append({
+                    "name": profile_data.get("name", profile_file.stem),
+                    "scope": profile_data.get("scope", "unknown"),
+                    "entries": len(profile_data.get("paths", [])),
+                    "created_at": profile_data.get("created_at", "unknown"),
+                })
+            except (json.JSONDecodeError, OSError):
+                continue
+
+        if not profiles:
+            if json_output:
+                return []
+            print("No profiles found")
+            return 0
+
+        # Sort by name
+        profiles.sort(key=lambda p: p["name"].lower())
+
+        if json_output:
+            return profiles
+
+        print(f"Saved Profiles ({len(profiles)}):")
+        print()
+        for profile in profiles:
+            try:
+                from datetime import datetime
+                dt = datetime.fromisoformat(profile["created_at"].replace("Z", "+00:00"))
+                formatted_time = dt.strftime("%Y-%m-%d %H:%M:%S UTC")
+            except (ValueError, AttributeError):
+                formatted_time = profile["created_at"]
+
+            print(f"  {profile['name']} ({profile['scope']} scope, {profile['entries']} entries)")
+            print(f"      Created: {formatted_time}")
+            print()
+
+        return 0
+
+    def profile_delete(self, name: str) -> int:
+        """Delete a saved profile."""
+        profiles_dir = self._get_profiles_dir()
+        profile_file = profiles_dir / f"{name}.json"
+
+        if not profile_file.exists():
+            print(f"Profile '{name}' not found", file=sys.stderr)
+            return 1
+
+        try:
+            profile_file.unlink()
+        except OSError as e:
+            print(f"Error deleting profile: {e}", file=sys.stderr)
+            return 1
+
+        print(f"Deleted profile '{name}'")
+        return 0
+
     def _broadcast_env_change(self) -> None:
         """Broadcast WM_SETTINGCHANGE to notify apps of PATH change."""
         import ctypes

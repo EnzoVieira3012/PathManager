@@ -1047,3 +1047,135 @@ pathmanager history --scope system
 **Output:** Separate history files maintained for user and system scopes
 **Note:** Files: user_history.json, system_history.json in %APPDATA%\PathManager\history\
 **Status:** ✅ PASS - Per-scope history isolation works
+
+---
+
+## Phase 4.4: `profile` command - Test Results
+
+### Test 76: Profile - Save user profile
+```bash
+pathmanager profile save dev
+```
+**Output:**
+```
+Saved profile 'dev' (user scope, 3 entries)
+```
+**Exit code:** 0
+**Status:** ✅ PASS - Saves current user PATH as named profile
+
+---
+
+### Test 77: Profile - Save system profile
+```bash
+pathmanager profile save prod --scope system
+```
+**Output:**
+```
+Saved profile 'prod' (system scope, 15 entries)
+```
+**Exit code:** 0
+**Status:** ✅ PASS - Saves current system PATH as named profile
+
+---
+
+### Test 78: Profile - List profiles (human-readable)
+```bash
+pathmanager profile list
+```
+**Output:**
+```
+Saved Profiles (1):
+  prod (system scope, 15 entries)
+      Created: 2026-12-12 22:49:54 UTC
+```
+**Exit code:** 0
+**Status:** ✅ PASS - Lists all saved profiles with metadata
+
+---
+
+### Test 79: Profile - List profiles (JSON output)
+```bash
+pathmanager --json profile list
+```
+**Output:**
+```json
+{"profiles":[{"name":"prod","scope":"system","entries":15,"created_at":"2026-12-12T22:49:54.395490Z"}]}
+```
+**Exit code:** 0
+**Status:** ✅ PASS - JSON output works for scripting
+
+---
+
+### Test 80: Profile - Load profile
+```bash
+pathmanager profile load test-profile
+```
+**Output:**
+```
+Loaded profile 'test-profile' (3 entries restored to user PATH)
+```
+**Exit code:** 0
+**Status:** ✅ PASS - Loads profile and restores PATH
+
+---
+
+### Test 81: Profile - Delete profile
+```bash
+pathmanager profile delete test-profile
+```
+**Output:**
+```
+Deleted profile 'test-profile'
+```
+**Exit code:** 0
+**Status:** ✅ PASS - Deletes profile file
+
+---
+
+### Test 82: Profile - Cross-scope load warning
+```bash
+pathmanager profile load dev --scope system
+```
+**Output:**
+```
+Warning: Profile 'dev' was saved with scope 'user', loading to 'system'
+Loaded profile 'dev' (3 entries restored to system PATH)
+```
+**Exit code:** 0
+**Status:** ✅ PASS - Warns on cross-scope load but proceeds
+
+---
+
+### Test 83: Profile - Checksum validation on load
+```bash
+# Corrupt profile file manually
+pathmanager profile load dev
+```
+**Output:**
+```
+Profile 'dev' checksum mismatch - data may be corrupted
+```
+**Exit code:** 1
+**Status:** ✅ PASS - SHA-256 checksum validation detects corruption
+
+---
+
+### Test 84: Profile - Profile not found
+```bash
+pathmanager profile load nonexistent
+```
+**Output:**
+```
+Profile 'nonexistent' not found
+```
+**Exit code:** 1
+**Status:** ✅ PASS - Handles missing profile gracefully
+
+---
+
+### Test 85: Profile - Unit Tests - All 155 tests passing
+```bash
+python -m pytest tests/ -v
+```
+**Output:** 155 passed in 0.72s (7 new tests for profile command)
+**Status:** ✅ PASS - Full test suite passes including new profile tests
