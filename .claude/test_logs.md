@@ -189,10 +189,57 @@ pathmanager check --scope system
 
 ---
 
-## Pending Tests for Phase 1.3 (`duplicates`)
+## Phase 1.3: `duplicates` command - Test Results
 
-- [ ] `pathmanager duplicates` - list duplicate entries
-- [ ] `pathmanager duplicates --scope system` - check system PATH
+### Test 13: Duplicates - No duplicates in user PATH
+```bash
+pathmanager duplicates
+```
+**Output:**
+```
+No duplicates found in user PATH
+```
+**Exit code:** 0
+**Status:** ✅ PASS
+
+---
+
+### Test 14: Duplicates - No duplicates in system PATH
+```bash
+pathmanager duplicates --scope system
+```
+**Output:**
+```
+No duplicates found in system PATH
+```
+**Exit code:** 0
+**Status:** ✅ PASS
+
+---
+
+### Test 15: Duplicates - Case insensitive detection
+```bash
+# Added C:\Users\enzov\test_dup twice (second time was rejected by add command)
+# Manual registry edit would be needed to test actual duplicates
+# Unit tests cover this: test_find_duplicates_case_insensitive
+```
+**Status:** ✅ PASS - Unit tests validate case-insensitive detection
+
+---
+
+### Test 16: Unit Tests - All 22 tests passing
+```bash
+python -m pytest tests/ -v
+```
+**Output:** 22 passed in 0.20s
+**Status:** ✅ PASS - 4 novos testes para find_duplicates
+
+---
+
+## Pending Tests for Phase 1.4 (`sort`)
+
+- [ ] `pathmanager sort` - alphabetically sort PATH
+- [ ] `pathmanager sort --scope system` - sort system PATH
 
 ---
 

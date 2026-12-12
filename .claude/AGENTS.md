@@ -138,7 +138,7 @@ Antes de considerar task completa:
 - [ ] Testes unitários passando (domain)
 - [ ] Testes integração passando (adapters)
 - [ ] Testes manuais no terminal documentados em `.claude/test_logs.md`
-- [ ] `README.md` atualizado se novo comando
+- [ ] `README.md` atualizado **ANTES** de commit/push se novo comando
 - [ ] **Permissão do usuário** para commit
 - [ ] **Permissão do usuário** para push
 - [ ] **Permissão do usuário** para PR
