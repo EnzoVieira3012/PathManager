@@ -145,3 +145,19 @@ class PathManager:
         self._write_path(scope, paths)
         print(f"Restored {len(paths)} entries to {scope} PATH")
         return 0
+
+    def contains_path(self, path: Path, scope: str) -> int:
+        """Check if a directory exists in PATH."""
+        path_str = str(path.resolve())
+        # Normalize: remove trailing slash for comparison
+        path_str_norm = path_str.rstrip("\\/")
+        paths = self._read_path(scope)
+
+        found = any(p.rstrip("\\/").lower() == path_str_norm.lower() for p in paths)
+
+        if found:
+            print(f"Found in {scope} PATH: {path_str}")
+            return 0
+        else:
+            print(f"Not found in {scope} PATH: {path_str}")
+            return 1
