@@ -8,7 +8,7 @@ import ctypes
 import winreg
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional, Union
+from typing import Dict, List, Optional, Union
 
 from pathmanager.ui import get_ui
 from rich.rule import Rule
@@ -307,7 +307,7 @@ class PathManager:
         print(f"Loaded profile '{name}' ({len(paths)} entries restored to {scope} PATH)")
         return 0
 
-    def profile_list(self, json_output: bool = False) -> int | list:
+    def profile_list(self, json_output: bool = False) -> Union[int, List]:
         """List all saved profiles."""
         profiles_dir = self._get_profiles_dir()
 
@@ -377,7 +377,7 @@ class PathManager:
         print(f"Deleted profile '{name}'")
         return 0
 
-    def doctor(self, scope: str = "both", max_length: int = 2048, json_output: bool = False) -> int | dict:
+    def doctor(self, scope: str = "both", max_length: int = 2048, json_output: bool = False) -> Union[int, Dict]:
         """Run diagnostics on PATH configuration."""
         results = {
             "scope": scope,
