@@ -8,7 +8,10 @@ import ctypes
 import winreg
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Union
+
+from pathmanager.ui import get_ui
+from rich.rule import Rule
 
 
 # --- Error Hierarchy ---
@@ -373,6 +376,284 @@ class PathManager:
 
         print(f"Deleted profile '{name}'")
         return 0
+
+    def doctor(self, scope: str = "both", max_length: int = 2048, json_output: bool = False) -> int | dict:
+        """Run diagnostics on PATH configuration."""
+        results = {
+            "scope": scope,
+            "checks": [],
+            "summary": {"ok": 0, "warn": 0, "error": 0}
+        }
+
+        scopes_to_check = ["user", "system"] if scope == "both" else [scope]
+
+        for s in scopes_to_check:
+            paths = self._read_path(s)
+            path_str = ";".join(paths)
+            length = len(path_str)
+
+            # Check 1: PATH length
+            if length > max_length:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "path_length",
+                    "status": "ERROR",
+                    "message": f"PATH length ({length}) exceeds {max_length} chars - may cause truncation",
+                    "value": length
+                })
+                results["summary"]["error"] += 1
+            elif length > max_length * 0.8:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "path_length",
+                    "status": "WARN",
+                    "message": f"PATH length ({length}) approaching {max_length} char limit",
+                    "value": length
+                })
+                results["summary"]["warn"] += 1
+            else:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "path_length",
+                    "status": "OK",
+                    "message": f"PATH length ({length}) within limits",
+                    "value": length
+                })
+                results["summary"]["ok"] += 1
+
+            # Check 2: Missing directories
+            missing = []
+            for p in paths:
+                if not Path(p).exists():
+                    missing.append(p)
+
+            if missing:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "missing_directories",
+                    "status": "WARN",
+                    "message": f"{len(missing)} directory(s) in PATH do not exist",
+                    "details": missing
+                })
+                results["summary"]["warn"] += 1
+            else:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "missing_directories",
+                    "status": "OK",
+                    "message": "All PATH directories exist",
+                    "details": []
+                })
+                results["summary"]["ok"] += 1
+
+            # Check 3: Duplicate entries (case-insensitive)
+            seen = {}
+            duplicates = []
+            for i, p in enumerate(paths):
+                lower = p.lower()
+                if lower in seen:
+                    duplicates.append({"original": paths[seen[lower]], "duplicate": p, "index": i})
+                else:
+                    seen[lower] = i
+
+            if duplicates:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "duplicates",
+                    "status": "WARN",
+                    "message": f"{len(duplicates)} duplicate PATH entr(ies) found",
+                    "details": duplicates
+                })
+                results["summary"]["warn"] += 1
+            else:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "duplicates",
+                    "status": "OK",
+                    "message": "No duplicate PATH entries",
+                    "details": []
+                })
+                results["summary"]["ok"] += 1
+
+            # Check 4: Empty entries
+            empty_entries = [p for p in paths if not p.strip()]
+            if empty_entries:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "empty_entries",
+                    "status": "WARN",
+                    "message": f"{len(empty_entries)} empty PATH entry/entries found",
+                    "details": empty_entries
+                })
+                results["summary"]["warn"] += 1
+            else:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "empty_entries",
+                    "status": "OK",
+                    "message": "No empty PATH entries",
+                    "details": []
+                })
+                results["summary"]["ok"] += 1
+
+            # Check 5: Trailing semicolon (would create empty entry at end)
+            if path_str.endswith(";"):
+                results["checks"].append({
+                    "scope": s,
+                    "check": "trailing_semicolon",
+                    "status": "WARN",
+                    "message": "PATH ends with semicolon (creates empty entry)",
+                    "details": []
+                })
+                results["summary"]["warn"] += 1
+            else:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "trailing_semicolon",
+                    "status": "OK",
+                    "message": "No trailing semicolon",
+                    "details": []
+                })
+                results["summary"]["ok"] += 1
+
+            # Check 6: Relative paths
+            relative_paths = []
+            for p in paths:
+                try:
+                    Path(p).resolve()
+                except Exception:
+                    pass
+                if not os.path.isabs(p):
+                    relative_paths.append(p)
+
+            if relative_paths:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "relative_paths",
+                    "status": "WARN",
+                    "message": f"{len(relative_paths)} relative path(s) in PATH",
+                    "details": relative_paths
+                })
+                results["summary"]["warn"] += 1
+            else:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "relative_paths",
+                    "status": "OK",
+                    "message": "All PATH entries are absolute paths",
+                    "details": []
+                })
+                results["summary"]["ok"] += 1
+
+            # Check 7: Expandable environment variables (unexpanded %VAR%)
+            unexpanded_vars = []
+            for p in paths:
+                if "%" in p:
+                    unexpanded_vars.append(p)
+
+            if unexpanded_vars:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "unexpanded_variables",
+                    "status": "WARN",
+                    "message": f"{len(unexpanded_vars)} PATH entr(ies) contain unexpanded environment variables",
+                    "details": unexpanded_vars
+                })
+                results["summary"]["warn"] += 1
+            else:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "unexpanded_variables",
+                    "status": "OK",
+                    "message": "No unexpanded environment variables in PATH",
+                    "details": []
+                })
+                results["summary"]["ok"] += 1
+
+            # Check 8: Long individual entries (> 260 chars)
+            long_entries = [p for p in paths if len(p) > 260]
+            if long_entries:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "long_entries",
+                    "status": "WARN",
+                    "message": f"{len(long_entries)} PATH entr(ies) exceed 260 chars (MAX_PATH)",
+                    "details": long_entries
+                })
+                results["summary"]["warn"] += 1
+            else:
+                results["checks"].append({
+                    "scope": s,
+                    "check": "long_entries",
+                    "status": "OK",
+                    "message": "All PATH entries within MAX_PATH (260 chars)",
+                    "details": []
+                })
+                results["summary"]["ok"] += 1
+
+        if json_output:
+            return results
+
+        # Human-readable output
+        self._print_doctor_results(results)
+        return 0
+
+    def _print_doctor_results(self, results: dict) -> None:
+        """Print doctor results in formatted table."""
+        ui = get_ui()
+        console = ui.console
+
+        console.print()
+        console.print(Rule("[bold cyan]PathManager Doctor Report[/bold cyan]"))
+        console.print()
+
+        for check in results["checks"]:
+            scope = check["scope"]
+            status = check["status"]
+            message = check["message"]
+
+            if status == "OK":
+                icon = "[green][OK][/green]"
+                style = "green"
+            elif status == "WARN":
+                icon = "[yellow][WARN][/yellow]"
+                style = "yellow"
+            else:  # ERROR
+                icon = "[red][ERROR][/red]"
+                style = "red"
+
+            console.print(f"  {icon} [{style}]{scope.upper()}[/{style}] {check['check'].replace('_', ' ').title()}: {message}")
+
+            # Print details if any
+            if check.get("details"):
+                details = check["details"]
+                if isinstance(details, list) and details:
+                    for d in details[:5]:  # Show max 5
+                        if isinstance(d, dict):
+                            if "original" in d:
+                                console.print(f"      [dim]-> {d['original']} (duplicate of {d['duplicate']})[/dim]")
+                            else:
+                                console.print(f"      [dim]-> {d}[/dim]")
+                        else:
+                            console.print(f"      [dim]-> {d}[/dim]")
+                    if len(details) > 5:
+                        console.print(f"      [dim]... and {len(details) - 5} more[/dim]")
+
+        # Summary
+        console.print()
+        console.print(Rule("[bold]Summary[/bold]"))
+        s = results["summary"]
+        console.print(f"  [green][OK][/green]   {s['ok']}")
+        console.print(f"  [yellow][WARN][/yellow] {s['warn']}")
+        console.print(f"  [red][ERROR][/red]  {s['error']}")
+        console.print()
+
+        if s["error"] > 0:
+            console.print("[red][ERROR] Doctor found ERROR(s) - PATH configuration has critical issues[/red]")
+        elif s["warn"] > 0:
+            console.print("[yellow][WARN] Doctor found WARNING(s) - PATH configuration has minor issues[/yellow]")
+        else:
+            console.print("[green][OK] All checks passed - PATH configuration is healthy[/green]")
 
     def _broadcast_env_change(self) -> None:
         """Broadcast WM_SETTINGCHANGE to notify apps of PATH change."""
