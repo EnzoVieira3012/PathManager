@@ -262,8 +262,10 @@ pathmanager clear --dry-run
 # Remove invalid entries with confirmation
 pathmanager clear
 
-# Remove without confirmation (force)
+# Remove without confirmation (CI automation)
 pathmanager clear --force
+pathmanager clear -y
+pathmanager clear --yes
 
 # Target system PATH (requires admin)
 pathmanager clear --scope system --force
@@ -271,7 +273,7 @@ pathmanager clear --scope system --force
 
 **Options:**
 - `--dry-run` - Show invalid entries without removing them
-- `--force` - Skip confirmation prompt
+- `--force`, `-y`, `--yes` - Skip confirmation prompt (CI automation)
 - `--scope [user|system]` - Target scope (default: user)
 
 **Output (dry run):**
@@ -408,15 +410,17 @@ Delete an environment variable.
 # Delete with confirmation
 pathmanager env delete MY_VAR
 
-# Delete without confirmation (force)
+# Delete without confirmation (CI automation)
 pathmanager env delete MY_VAR --force
+pathmanager env delete MY_VAR -y
+pathmanager env delete MY_VAR --yes
 
 # Delete system variable (requires admin)
 pathmanager env delete SYSTEM_VAR --scope system --force
 ```
 
 **Options:**
-- `--force` - Skip confirmation prompt
+- `--force`, `-y`, `--yes` - Skip confirmation prompt (CI automation)
 - `--scope [user|system]` - Target scope (default: user)
 
 **Output (with confirmation):**

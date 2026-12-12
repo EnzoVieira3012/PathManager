@@ -533,3 +533,80 @@ python -m pytest tests/ -v
 ```
 **Output:** 53 passed in 0.24s (6 new tests for backup validation)
 **Status:** ✅ PASS - Cobertura: valid restore, invalid JSON, missing version, wrong version, checksum mismatch, missing checksum, scope mismatch
+
+---
+
+### Test 37: Phase 3.2 - Clear with --force / -y / --yes
+```bash
+pathmanager clear --force
+pathmanager clear -y
+pathmanager clear --yes
+```
+**Output:** Invalid entries removed without prompt
+**Exit code:** 0
+**Status:** ✅ PASS - All three flags skip confirmation
+
+---
+
+### Test 38: Phase 3.2 - Clear without flag (interactive)
+```bash
+pathmanager clear
+# Input: y
+```
+**Output:** Removed 1 invalid entries from user PATH
+**Exit code:** 0
+**Status:** ✅ PASS - Confirms with 'y'
+
+---
+
+### Test 39: Phase 3.2 - Clear with 'n' response
+```bash
+pathmanager clear
+# Input: n
+```
+**Output:** Cancelled
+**Exit code:** 0
+**Status:** ✅ PASS - Cancels on 'n'
+
+---
+
+### Test 40: Phase 3.2 - Env delete with --force / -y / --yes
+```bash
+pathmanager env delete TEST_VAR --force
+pathmanager env delete TEST_VAR -y
+pathmanager env delete TEST_VAR --yes
+```
+**Output:** Deleted user environment variable: TEST_VAR
+**Exit code:** 0
+**Status:** ✅ PASS - All three flags skip confirmation
+
+---
+
+### Test 41: Phase 3.2 - Env delete interactive
+```bash
+pathmanager env delete TEST_VAR
+# Input: y
+```
+**Output:** Deleted user environment variable: TEST_VAR
+**Exit code:** 0
+**Status:** ✅ PASS - Confirms with 'y'
+
+---
+
+### Test 42: Phase 3.2 - Env delete cancelled
+```bash
+pathmanager env delete TEST_VAR
+# Input: n
+```
+**Output:** Cancelled
+**Exit code:** 0
+**Status:** ✅ PASS - Cancels on 'n'
+
+---
+
+### Test 43: Phase 3.2 - Unit Tests - All 53 tests passing
+```bash
+python -m pytest tests/ -v
+```
+**Output:** 53 passed in 0.26s
+**Status:** ✅ PASS - Existing tests cover force/confirm behavior
