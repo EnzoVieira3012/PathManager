@@ -1,44 +1,383 @@
 # PathManager
 
-Python CLI tool to manage Windows PATH environment variables.
+Python CLI tool to manage Windows PATH environment variables. Evolving into a complete **Windows Environment Manager**.
 
 ## Features
-- Add/remove directories from user or system PATH
-- List current PATH entries
-- Check if directory exists in PATH (`contains`)
-- Validate paths before adding
-- Backup/restore PATH state
 
-## Usage
+- **PATH Management**: List, add, remove, check, find duplicates, sort, clear invalid entries
+- **Environment Variables**: Full CRUD for user/system variables (planned)
+- **Diagnostics**: Doctor command for environment health checks (planned)
+- **Backup/Restore**: JSON-based backup with validation (planned)
+- **Profiles**: Named configuration profiles (planned)
+
+## Installation
+
 ```bash
-# List PATH entries
-pathmanager list
+pip install pathmanager
+```
 
-# Add directory to PATH
-pathmanager add "C:\MyTools"
-
-# Remove directory from PATH
-pathmanager remove "C:\MyTools"
-
-# Check if directory exists in PATH
-pathmanager contains "C:\Python312"
-
-# Validate PATH entries (check filesystem existence)
-pathmanager check
-
-# Find duplicate PATH entries
-pathmanager duplicates
-
-# Backup PATH to file
-pathmanager backup -o path_backup.json
-
-# Restore PATH from backup
-pathmanager restore path_backup.json
-
-# Use --scope system for system PATH (requires admin)
-pathmanager list --scope system
+Or install from source:
+```bash
+git clone https://github.com/EnzoVieira3012/PathManager.git
+cd PathManager
+pip install -e .
 ```
 
 ## Requirements
+
 - Python 3.8+
-- Windows (uses winreg for registry access)
+- Windows (uses `winreg` for registry access)
+- Administrator privileges for system-scope operations
+
+---
+
+## Commands Reference
+
+### Global Options
+
+All PATH commands support:
+```bash
+--scope [user|system]   # Target scope (default: user)
+```
+
+> **Note**: `--scope system` requires Administrator privileges (UAC elevation).
+
+---
+
+### `pathmanager list`
+
+List all PATH entries with filesystem validation status.
+
+```bash
+# List user PATH (default)
+pathmanager list
+
+# List system PATH (requires admin)
+pathmanager list --scope system
+```
+
+**Output:**
+```
+User PATH entries:
+    1. [[OK]] C:\Windows\System32
+    2. [[OK]] C:\Python312
+    3. [[MISSING]] C:\OldPath\NotExists
+
+Summary: 3 total, 1 missing, 2 valid
+```
+
+**Exit codes:**
+- `0` - Success
+
+---
+
+### `pathmanager add`
+
+Add a directory to PATH.
+
+```bash
+# Add to user PATH (validates path exists by default)
+pathmanager add "C:\MyTools"
+
+# Add without filesystem validation
+pathmanager add "C:\FuturePath" --no-validate
+
+# Add to system PATH (requires admin)
+pathmanager add "C:\SystemTools" --scope system
+```
+
+**Options:**
+- `--validate` (default) - Check path exists before adding
+- `--no-validate` - Skip validation (for paths not yet created)
+
+**Behavior:**
+- Case-insensitive duplicate detection (won't add if already present)
+- Trailing slash normalization (`C:\Path\` == `C:\Path`)
+- Broadcasts `WM_SETTINGCHANGE` to notify running processes
+
+**Exit codes:**
+- `0` - Added or already present
+- `1` - Path doesn't exist (with `--validate`) or error
+
+---
+
+### `pathmanager remove`
+
+Remove a directory from PATH.
+
+```bash
+# Remove from user PATH
+pathmanager remove "C:\MyTools"
+
+# Remove from system PATH (requires admin)
+pathmanager remove "C:\SystemTools" --scope system
+```
+
+**Behavior:**
+- Case-insensitive matching
+- Trailing slash normalization
+
+**Exit codes:**
+- `0` - Removed successfully
+- `1` - Path not found in PATH
+
+---
+
+### `pathmanager contains`
+
+Check if a directory exists in PATH.
+
+```bash
+# Check user PATH
+pathmanager contains "C:\Python312"
+
+# Check system PATH
+pathmanager contains "C:\Program Files\nodejs" --scope system
+```
+
+**Output (found):**
+```
+Found in user PATH: C:\Python312
+```
+**Output (not found):**
+```
+Not found in user PATH: C:\NonExistent
+```
+
+**Exit codes:**
+- `0` - Found in PATH
+- `1` - Not found in PATH
+
+---
+
+### `pathmanager check`
+
+Validate all PATH entries against filesystem existence.
+
+```bash
+# Check user PATH
+pathmanager check
+
+# Check system PATH
+pathmanager check --scope system
+```
+
+**Output:**
+```
+User PATH validation:
+    1. [[OK]] C:\Windows\System32
+    2. [[OK]] C:\Python312
+    3. [[MISSING]] C:\OldPath\NotExists
+
+Summary: 3 total, 1 missing, 4 valid
+```
+
+**Exit codes:**
+- `0` - All entries valid (exist on filesystem)
+- `1` - One or more entries missing
+
+**Note:** Entries with unexpanded environment variables (e.g., `%SystemRoot%`) will show as `[[MISSING]]` because `Path.exists()` doesn't expand them. This is a known limitation.
+
+---
+
+### `pathmanager duplicates`
+
+Find duplicate PATH entries (case-insensitive).
+
+```bash
+# Check user PATH
+pathmanager duplicates
+
+# Check system PATH
+pathmanager duplicates --scope system
+```
+
+**Output (no duplicates):**
+```
+No duplicates found in user PATH
+```
+
+**Output (with duplicates):**
+```
+Duplicates in user PATH:
+  Path: C:\Python312
+    Entry 1: C:\Python312
+    Entry 2: C:\Python312\
+
+  Path: C:\Tools
+    Entry 1: C:\Tools
+    Entry 2: c:\tools
+
+Total: 2 duplicate paths, 2 extra entries
+```
+
+**Exit codes:**
+- `0` - No duplicates found
+- `1` - Duplicates found
+
+---
+
+### `pathmanager backup`
+
+Backup current PATH to JSON file.
+
+```bash
+# Backup user PATH to stdout
+pathmanager backup
+
+# Backup to file
+pathmanager backup -o path_backup.json
+
+# Backup system PATH
+pathmanager backup --scope system -o system_path_backup.json
+```
+
+**Output (stdout):**
+```json
+{
+  "scope": "user",
+  "paths": [
+    "C:\\Windows\\System32",
+    "C:\\Python312"
+  ]
+}
+```
+
+**Exit codes:**
+- `0` - Success
+- `1` - Error writing file
+
+---
+
+### `pathmanager restore`
+
+Restore PATH from backup file.
+
+```bash
+# Restore user PATH
+pathmanager restore path_backup.json
+
+# Restore system PATH (requires admin)
+pathmanager restore system_backup.json --scope system
+```
+
+**Output:**
+```
+Restored 5 entries to user PATH
+```
+
+**Exit codes:**
+- `0` - Success
+- `1` - Invalid backup file, scope mismatch, or error
+
+**Safety:** Validates JSON schema before restore. Warns if backup scope differs from target.
+
+---
+
+## Testing Guide
+
+### Manual Testing Checklist
+
+| Command | Test Case | Expected Result |
+|---------|-----------|-----------------|
+| `list` | User PATH has entries | Lists all with [[OK]]/[[MISSING]] |
+| `list --scope system` | System PATH (admin) | Lists system entries |
+| `add "C:\NewPath"` | Path exists | Added, exit 0 |
+| `add "C:\NonExistent"` | Path missing, `--validate` | Error, exit 1 |
+| `add "C:\Future" --no-validate` | Path missing, no validate | Added, exit 0 |
+| `add "C:\Existing" --no-validate` | Already in PATH | "Already in PATH", exit 0 |
+| `remove "C:\Existing"` | In PATH | Removed, exit 0 |
+| `remove "C:\Missing"` | Not in PATH | "Not found", exit 1 |
+| `contains "C:\Existing"` | In PATH | "Found", exit 0 |
+| `contains "C:\Missing"` | Not in PATH | "Not found", exit 1 |
+| `check` | Mixed valid/missing | Lists all, exit 1 if any missing |
+| `check` | All valid | Lists all, exit 0 |
+| `duplicates` | No duplicates | "No duplicates", exit 0 |
+| `duplicates` | Has duplicates | Lists dupes, exit 1 |
+| `backup -o file.json` | Valid output | JSON file created |
+| `restore file.json` | Valid backup | Restored, exit 0 |
+
+### Running Unit Tests
+
+```bash
+# All tests
+python -m pytest tests/ -v
+
+# Specific test class
+python -m pytest tests/test_path_manager.py -v
+
+# With coverage
+python -m pytest tests/ --cov=pathmanager --cov-report=term-missing
+```
+
+**Current test coverage:** 22 tests passing
+
+---
+
+## Architecture
+
+PathManager follows **Hexagonal Architecture (Ports & Adapters)**:
+
+```
+pathmanager/
+├── cli.py                 # CLI Adapter (entry point)
+├── path_manager.py        # Application Service
+│
+├── domain/                # CORE - Zero external deps
+│   ├── models.py
+│   ├── ports/             # Interfaces
+│   └── services/          # Business logic
+│
+├── adapters/              # Concrete implementations
+│   ├── registry/          # Windows Registry
+│   ├── filesystem/        # JSON backup
+│   └── cli/               # Formatters, prompts
+│
+├── application/           # Use Cases
+│   └── use_cases/
+│
+└── utils/                 # Shared utilities
+```
+
+**Dependency Rule:** Domain → Ports ← Adapters (inversion of control)
+
+---
+
+## Development
+
+### Branch Strategy
+```
+main (protected)
+  ↑ PR
+develop (protected)
+  ↑ PR
+feature/phase1-xxx       # From develop
+bugfix/issue-xxx         # From develop
+```
+
+### Workflow
+1. Create branch from `develop`: `git checkout -b feature/xxx develop`
+2. Implement + tests
+3. Update README.md **before commit**
+4. Document manual tests in `.claude/test_logs.md`
+4. Request permission: commit → push → PR to develop
+
+### Coding Standards
+- Type hints on all public functions
+- Google-style docstrings
+- Result pattern for errors (no exceptions for flow)
+- Mocked registry in tests (no real Windows modifications)
+
+---
+
+## License
+
+MIT License - see LICENSE file.
+
+## Contributing
+
+1. Fork the repository
+2. Create feature branch from `develop`
+3. Implement changes with tests
+4. Update documentation
+5. Open PR to `develop`
