@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- `contains` command - Check if directory exists in PATH (Phase 1.1)
+- `check` command - Validate PATH entries against filesystem (Phase 1.2)
+- `duplicates` command - Find duplicate PATH entries case-insensitive (Phase 1.3)
+
+### Changed
+- Comprehensive README.md with full command reference and testing guide
+- Added `/documentation` skill for automated doc updates
+- Added AGENTS.md with development rules and hexagonal architecture
+
+### Fixed
+- Trailing slash normalization in path comparisons
+- Case-insensitive path matching for Windows
+
+## [0.1.0] - 2026-12-12
+
+### Added
+- Initial project structure
+- `list` command - List PATH entries with validation status
+- `add` command - Add directory to PATH with validation
+- `remove` command - Remove directory from PATH
+- `backup` command - Backup PATH to JSON
+- `restore` command - Restore PATH from JSON backup
+- Unit tests with mocked registry (11 tests)
+- Basic README.md
+
+---
+
+## Release Process
+
+1. Update version in `pyproject.toml` and `pathmanager/__init__.py`
+2. Update CHANGELOG.md with release notes
+3. Commit: `git commit -am "chore: release vX.Y.Z"`
+4. Tag: `git tag vX.Y.Z`
+5. Push: `git push origin main --tags`
+6. GitHub Actions builds and publishes to PyPI
