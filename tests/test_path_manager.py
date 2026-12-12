@@ -61,7 +61,8 @@ class TestPathManager:
 
     @patch("pathmanager.path_manager.PathManager._read_path")
     @patch("pathmanager.path_manager.PathManager._write_path")
-    def test_add_path_new(self, mock_write, mock_read):
+    @patch("pathmanager.path_manager.PathManager._save_history")
+    def test_add_path_new(self, mock_save_history, mock_write, mock_read):
         mock_read.return_value = ["C:\\Existing"]
 
         pm = PathManager()
@@ -70,6 +71,7 @@ class TestPathManager:
 
         assert result == 0
         mock_write.assert_called_once_with("user", ["C:\\Existing", "C:\\NewPath"])
+        mock_save_history.assert_called_once()
 
     @patch("pathmanager.path_manager.PathManager._read_path")
     @patch("pathmanager.path_manager.PathManager._write_path")
@@ -93,7 +95,8 @@ class TestPathManager:
 
     @patch("pathmanager.path_manager.PathManager._read_path")
     @patch("pathmanager.path_manager.PathManager._write_path")
-    def test_remove_path(self, mock_write, mock_read):
+    @patch("pathmanager.path_manager.PathManager._save_history")
+    def test_remove_path(self, mock_save_history, mock_write, mock_read):
         mock_read.return_value = ["C:\\Path1", "C:\\Path2", "C:\\Path3"]
 
         pm = PathManager()
@@ -101,6 +104,7 @@ class TestPathManager:
 
         assert result == 0
         mock_write.assert_called_once_with("user", ["C:\\Path1", "C:\\Path3"])
+        mock_save_history.assert_called_once()
 
     @patch("pathmanager.path_manager.PathManager._read_path")
     def test_remove_path_not_found(self, mock_read):
@@ -368,7 +372,8 @@ class TestPathManager:
 
     @patch("pathmanager.path_manager.PathManager._read_path")
     @patch("pathmanager.path_manager.PathManager._write_path")
-    def test_sort_path_unsorted(self, mock_write, mock_read):
+    @patch("pathmanager.path_manager.PathManager._save_history")
+    def test_sort_path_unsorted(self, mock_save_history, mock_write, mock_read):
         mock_read.return_value = ["C:\\Path3", "C:\\Path1", "C:\\Path2"]
 
         pm = PathManager()
@@ -376,6 +381,7 @@ class TestPathManager:
 
         assert result == 0
         mock_write.assert_called_once_with("user", ["C:\\Path1", "C:\\Path2", "C:\\Path3"])
+        mock_save_history.assert_called_once()
 
     @patch("pathmanager.path_manager.PathManager._read_path")
     @patch("pathmanager.path_manager.PathManager._write_path")
@@ -399,7 +405,8 @@ class TestPathManager:
 
     @patch("pathmanager.path_manager.PathManager._read_path")
     @patch("pathmanager.path_manager.PathManager._write_path")
-    def test_sort_path_case_insensitive(self, mock_write, mock_read):
+    @patch("pathmanager.path_manager.PathManager._save_history")
+    def test_sort_path_case_insensitive(self, mock_save_history, mock_write, mock_read):
         mock_read.return_value = ["C:\\Path3", "c:\\path1", "C:\\Path2"]
 
         pm = PathManager()
@@ -407,6 +414,7 @@ class TestPathManager:
 
         assert result == 0
         mock_write.assert_called_once_with("user", ["c:\\path1", "C:\\Path2", "C:\\Path3"])
+        mock_save_history.assert_called_once()
 
     @patch("pathmanager.path_manager.PathManager._read_path")
     @patch("pathmanager.path_manager.PathManager._write_path")
@@ -424,7 +432,8 @@ class TestPathManager:
     @patch("pathmanager.path_manager.PathManager._read_path")
     @patch("pathmanager.path_manager.PathManager._write_path")
     @patch("pathmanager.path_manager.Path.exists")
-    def test_clear_path_force(self, mock_exists, mock_write, mock_read):
+    @patch("pathmanager.path_manager.PathManager._save_history")
+    def test_clear_path_force(self, mock_save_history, mock_exists, mock_write, mock_read):
         mock_read.return_value = ["C:\\ValidPath", "C:\\InvalidPath", "C:\\AnotherValid"]
         # Called twice: once to find missing, once to filter
         mock_exists.side_effect = [True, False, True, True, False, True]
@@ -434,6 +443,7 @@ class TestPathManager:
 
         assert result == 0
         mock_write.assert_called_once_with("user", ["C:\\ValidPath", "C:\\AnotherValid"])
+        mock_save_history.assert_called_once()
 
     @patch("pathmanager.path_manager.PathManager._read_path")
     @patch("pathmanager.path_manager.PathManager._write_path")
@@ -452,7 +462,8 @@ class TestPathManager:
     @patch("pathmanager.path_manager.PathManager._write_path")
     @patch("pathmanager.path_manager.Path.exists")
     @patch("builtins.input", return_value="y")
-    def test_clear_path_confirm_yes(self, mock_input, mock_exists, mock_write, mock_read):
+    @patch("pathmanager.path_manager.PathManager._save_history")
+    def test_clear_path_confirm_yes(self, mock_save_history, mock_input, mock_exists, mock_write, mock_read):
         mock_read.return_value = ["C:\\ValidPath", "C:\\InvalidPath"]
         # Called twice: once to find missing, once to filter
         mock_exists.side_effect = [True, False, True, False]
@@ -462,6 +473,7 @@ class TestPathManager:
 
         assert result == 0
         mock_write.assert_called_once_with("user", ["C:\\ValidPath"])
+        mock_save_history.assert_called_once()
 
     @patch("pathmanager.path_manager.PathManager._read_path")
     @patch("pathmanager.path_manager.PathManager._write_path")
@@ -1187,8 +1199,10 @@ class TestPathManager:
     @patch("pathmanager.path_manager.PathManager._read_path")
     @patch("pathmanager.path_manager.PathManager._write_path")
     @patch("pathmanager.path_manager.Path.exists")
-    def test_clear_path_force(self, mock_exists, mock_write, mock_read):
+    @patch("pathmanager.path_manager.PathManager._save_history")
+    def test_clear_path_force(self, mock_save_history, mock_exists, mock_write, mock_read):
         mock_read.return_value = ["C:\\Valid", "C:\\Invalid"]
+        # Called 4 times: 2 for finding missing, 2 for filtering
         mock_exists.side_effect = [True, False, True, False]
 
         pm = PathManager()
@@ -1196,6 +1210,7 @@ class TestPathManager:
 
         assert result == 0
         mock_write.assert_called_once_with("user", ["C:\\Valid"])
+        mock_save_history.assert_called_once()
 
     @patch("pathmanager.path_manager.PathManager._read_path")
     @patch("pathmanager.path_manager.Path.exists")

@@ -711,6 +711,40 @@ Summary: 0 added, 0 removed, 5 unchanged
 
 ---
 
+### `pathmanager undo`
+
+Undo the last PATH modification by restoring from history stack.
+
+```bash
+# Undo last change to user PATH
+pathmanager undo
+
+# Undo last change to system PATH (requires admin)
+pathmanager undo --scope system
+```
+
+**Output:**
+```
+Undone last change to user PATH (3 entries restored)
+```
+
+**History Behavior:**
+- Automatically saves PATH state before each modifying operation (`add`, `remove`, `sort`, `clear`)
+- Stores up to 50 history entries per scope (user/system)
+- History persisted in `%APPDATA%\PathManager\history\`
+- Each entry contains timestamp, scope, paths, and checksum
+
+**Exit codes:**
+- `0` - Successfully undone
+- `1` - No history found, empty history, or restore failed
+
+**Safety:**
+- Validates checksum before restore
+- Only undoes PATH modifications, not environment variable changes
+- Requires admin for system scope undo
+
+---
+
 ## Testing Guide
 
 ### Manual Testing Checklist
@@ -737,6 +771,8 @@ Summary: 0 added, 0 removed, 5 unchanged
 | `restore file.json` | Valid backup | Restored, exit 0 |
 | `diff backup1.json backup2.json` | Identical backups | "Summary: 0 added, 0 removed", exit 0 |
 | `diff backup1.json backup2.json` | Different backups | Lists added/removed, exit 1 |
+| `undo` | After add/remove/sort/clear | "Undone last change", exit 0 |
+| `undo --scope system` | No history (admin) | "No history found", exit 1 |
 
 ### Running Unit Tests
 
