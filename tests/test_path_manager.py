@@ -69,7 +69,7 @@ class TestPathManager:
         with patch("pathmanager.path_manager.Path.exists", return_value=True):
             result = pm.add_path(Path("C:\\NewPath"), "user")
 
-        assert result == 0
+        assert result == (0, False)
         mock_write.assert_called_once_with("user", ["C:\\Existing", "C:\\NewPath"])
         mock_save_history.assert_called_once()
 
@@ -82,7 +82,7 @@ class TestPathManager:
         with patch("pathmanager.path_manager.Path.exists", return_value=True):
             result = pm.add_path(Path("C:\\Existing"), "user")
 
-        assert result == 0
+        assert result == (0, True)
         mock_write.assert_not_called()
 
     @patch("pathmanager.path_manager.PathManager._read_path")
@@ -91,7 +91,7 @@ class TestPathManager:
         with patch("pathmanager.path_manager.Path.exists", return_value=False):
             result = pm.add_path(Path("C:\\NotExist"), "user", validate=True)
 
-        assert result == 1
+        assert result == (1, False)
 
     @patch("pathmanager.path_manager.PathManager._read_path")
     @patch("pathmanager.path_manager.PathManager._write_path")

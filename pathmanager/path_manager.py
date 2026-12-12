@@ -680,29 +680,27 @@ class PathManager:
             print(f"  {i:3d}. [{exists}] {path}")
         return 0
 
-    def add_path(self, path: Path, scope: str, validate: bool = True) -> int:
-        """Add directory to PATH."""
+    def add_path(self, path: Path, scope: str, validate: bool = True) -> tuple[int, bool]:
+        """Add directory to PATH. Returns (exit_code, already_exists)."""
         self.require_admin(scope)
         path_str = str(path.resolve())
 
         if validate and not path.exists():
             print(f"Error: Path does not exist: {path_str}", file=sys.stderr)
-            return 1
+            return 1, False
 
         paths = self._read_path(scope)
 
         # Check if already exists (case-insensitive on Windows)
         if any(p.lower() == path_str.lower() for p in paths):
-            print(f"Path already in {scope} PATH: {path_str}")
-            return 0
+            return 0, True
 
         # Save history before modification
         self._save_history(scope, paths)
 
         paths.append(path_str)
         self._write_path(scope, paths)
-        print(f"Added to {scope} PATH: {path_str}")
-        return 0
+        return 0, False
 
     def remove_path(self, path: Path, scope: str) -> int:
         """Remove directory from PATH."""

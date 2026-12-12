@@ -69,6 +69,10 @@ def create_parser() -> argparse.ArgumentParser:
         "--scope", choices=["user", "system"], default="user",
         help="PATH scope (default: user)"
     )
+    remove_parser.add_argument(
+        "--yes", "-y", action="store_true",
+        help="Skip confirmation prompt"
+    )
 
     # backup command
     backup_parser = subparsers.add_parser("backup", help="Backup current PATH")
@@ -258,6 +262,25 @@ def print_json_result(ui: UI, data: dict) -> None:
 
 def main() -> int:
     parser = create_parser()
+
+    if len(sys.argv) == 1:
+        # Show welcome screen when no args
+        ui = get_ui()
+        # Get current PATH counts for welcome screen
+        try:
+            pm = PathManager()
+            user_paths = pm._read_path("user")
+            sys_paths = pm._read_path("system")
+            user_env = pm._read_env_vars("user")
+            sys_env = pm._read_env_vars("system")
+            path_count = len(user_paths) + len(sys_paths)
+            env_count = len(user_env) + len(sys_env)
+        except Exception:
+            path_count = 0
+            env_count = 0
+        ui.print_welcome(path_count, env_count)
+        return 0
+
     args = parser.parse_args()
 
     # Initialize UI with color config
@@ -273,19 +296,30 @@ def main() -> int:
     try:
         if args.command == "list":
             paths = pm._read_path(args.scope)
+            # Check for invalid (missing) directories
+            invalid_paths = [p for p in paths if not Path(p).exists()]
             if args.json:
                 print_json_result(ui, {"scope": args.scope, "paths": paths})
             else:
-                ui.print_path_list(args.scope, paths)
+                ui.print_path_table(args.scope, paths, invalid_paths)
             return 0
 
         elif args.command == "add":
-            result = pm.add_path(args.path, args.scope, args.validate)
+            result, already_exists = pm.add_path(args.path, args.scope, args.validate)
             if args.json:
-                print_json_result(ui, {"success": result == 0, "path": str(args.path), "scope": args.scope})
+                print_json_result(ui, {"success": result == 0, "path": str(args.path), "scope": args.scope, "already_exists": already_exists})
+            else:
+                ui.print_add_result(str(args.path.resolve()), args.scope, result == 0, already_exists)
             return result
 
         elif args.command == "remove":
+            if not args.yes:
+                path_str = str(args.path.resolve())
+                confirmed = ui.confirm_remove(path_str, args.scope)
+                if not confirmed:
+                    print("Removal cancelled", file=sys.stderr)
+                    return 1
+
             result = pm.remove_path(args.path, args.scope)
             if args.json:
                 print_json_result(ui, {"success": result == 0, "path": str(args.path), "scope": args.scope})
@@ -357,7 +391,12 @@ def main() -> int:
                 return 1
 
         elif args.command == "doctor":
-            return pm.doctor(args.scope, args.max_length, args.json)
+            if args.json:
+                return pm.doctor(args.scope, args.max_length, args.json)
+            else:
+                results = pm.doctor(args.scope, args.max_length, True)
+                ui.print_doctor_report(results)
+                return 0
 
         elif args.command == "contains":
             paths = pm._read_path(args.scope)
