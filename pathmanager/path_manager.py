@@ -273,3 +273,165 @@ class PathManager:
         self._write_path(scope, new_paths)
         print(f"Removed {len(missing)} invalid entries from {scope} PATH")
         return 0
+
+    # --- Environment Variable Methods ---
+
+    def _get_env_registry_key(self, scope: str, write: bool = False):
+        """Get registry key for environment variables."""
+        if scope == "user":
+            hkey = self._user_hkey
+            subkey = self.USER_PATH_KEY  # "Environment"
+        else:
+            hkey = self._system_hkey
+            subkey = self.SYSTEM_PATH_KEY  # "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+
+        access = winreg.KEY_READ | (winreg.KEY_SET_VALUE if write else 0)
+        return winreg.OpenKey(hkey, subkey, 0, access)
+
+    def _read_env_vars(self, scope: str) -> dict:
+        """Read all environment variables from registry."""
+        try:
+            with self._get_env_registry_key(scope) as key:
+                env_vars = {}
+                i = 0
+                while True:
+                    try:
+                        name, value, _ = winreg.EnumValue(key, i)
+                        env_vars[name] = value
+                        i += 1
+                    except OSError:
+                        break
+                return env_vars
+        except FileNotFoundError:
+            return {}
+        except OSError as e:
+            raise RuntimeError(f"Failed to read {scope} environment variables: {e}")
+
+    def _write_env_var(self, scope: str, name: str, value: str) -> None:
+        """Write a single environment variable to registry."""
+        try:
+            with self._get_env_registry_key(scope, write=True) as key:
+                winreg.SetValueEx(key, name, 0, winreg.REG_EXPAND_SZ, value)
+        except OSError as e:
+            raise RuntimeError(f"Failed to write {scope} env var {name}: {e}")
+        self._broadcast_env_change()
+
+    def _delete_env_var(self, scope: str, name: str) -> None:
+        """Delete an environment variable from registry."""
+        try:
+            with self._get_env_registry_key(scope, write=True) as key:
+                winreg.DeleteValue(key, name)
+        except FileNotFoundError:
+            raise RuntimeError(f"Environment variable not found: {name}")
+        except OSError as e:
+            raise RuntimeError(f"Failed to delete {scope} env var {name}: {e}")
+        self._broadcast_env_change()
+
+    def list_env(self, scope: str) -> int:
+        """List all environment variables."""
+        env_vars = self._read_env_vars(scope)
+
+        if not env_vars:
+            print(f"No environment variables in {scope} scope")
+            return 0
+
+        print(f"{scope.capitalize()} environment variables:")
+        # Sort by name for consistent output
+        for name in sorted(env_vars.keys(), key=str.lower):
+            value = env_vars[name]
+            # Truncate long values for display
+            display_value = value if len(value) <= 80 else value[:77] + "..."
+            print(f"  {name}={display_value}")
+        print(f"\nTotal: {len(env_vars)} variables")
+        return 0
+
+    def get_env(self, name: str, scope: str) -> int:
+        """Get a specific environment variable."""
+        env_vars = self._read_env_vars(scope)
+
+        if name in env_vars:
+            print(f"{name}={env_vars[name]}")
+            return 0
+        else:
+            # Case-insensitive search
+            for key, value in env_vars.items():
+                if key.lower() == name.lower():
+                    print(f"{key}={value}")
+                    return 0
+            print(f"Environment variable not found: {name}")
+            return 1
+
+    def set_env(self, name: str, value: str, scope: str) -> int:
+        """Set an environment variable."""
+        env_vars = self._read_env_vars(scope)
+
+        # Check if exists (case-insensitive)
+        existing_key = None
+        for key in env_vars:
+            if key.lower() == name.lower():
+                existing_key = key
+                break
+
+        if existing_key:
+            print(f"Updating {scope} environment variable: {existing_key}={value}")
+        else:
+            print(f"Setting {scope} environment variable: {name}={value}")
+
+        self._write_env_var(scope, name, value)
+        return 0
+
+    def delete_env(self, name: str, scope: str, force: bool = False) -> int:
+        """Delete an environment variable."""
+        env_vars = self._read_env_vars(scope)
+
+        # Find actual key name (case-insensitive)
+        actual_name = None
+        for key in env_vars:
+            if key.lower() == name.lower():
+                actual_name = key
+                break
+
+        if not actual_name:
+            print(f"Environment variable not found: {name}")
+            return 1
+
+        if not force:
+            try:
+                confirm = input(f"Delete {scope} environment variable '{actual_name}'? [y/N]: ").strip().lower()
+                if confirm not in ('y', 'yes'):
+                    print("Cancelled")
+                    return 0
+            except (EOFError, KeyboardInterrupt):
+                print("\nCancelled")
+                return 1
+
+        self._delete_env_var(scope, actual_name)
+        print(f"Deleted {scope} environment variable: {actual_name}")
+        return 0
+
+    def rename_env(self, old_name: str, new_name: str, scope: str) -> int:
+        """Rename an environment variable."""
+        env_vars = self._read_env_vars(scope)
+
+        # Find actual old key name (case-insensitive)
+        actual_old = None
+        for key in env_vars:
+            if key.lower() == old_name.lower():
+                actual_old = key
+                break
+
+        if not actual_old:
+            print(f"Environment variable not found: {old_name}")
+            return 1
+
+        # Check if new name already exists (case-insensitive)
+        for key in env_vars:
+            if key.lower() == new_name.lower():
+                print(f"Environment variable already exists: {key}")
+                return 1
+
+        value = env_vars[actual_old]
+        self._delete_env_var(scope, actual_old)
+        self._write_env_var(scope, new_name, value)
+        print(f"Renamed {scope} environment variable: {actual_old} -> {new_name}")
+        return 0

@@ -306,6 +306,155 @@ Removed 2 invalid entries from user PATH
 
 ---
 
+## Environment Variable Commands
+
+### `pathmanager env list`
+
+List all environment variables (name=value) for a scope.
+
+```bash
+# List user environment variables (default)
+pathmanager env list
+
+# List system environment variables (requires admin)
+pathmanager env list --scope system
+```
+
+**Output:**
+```
+User environment variables:
+  IntelliJ IDEA=C:\Program Files\JetBrains\IntelliJ IDEA 2026.2.4\bin
+  NOTION_TOKEN=***REDACTED***
+  OneDrive=C:\Users\enzov\OneDrive
+  Path=C:\Users\enzov\AppData\Local\Microsoft\WindowsApps;C:\Users\enzov\AppData\Loc...
+  TEMP=%USERPROFILE%\AppData\Local\Temp
+  TMP=%USERPROFILE%\AppData\Local\Temp
+
+Total: 6 variables
+```
+
+**Options:**
+- `--scope [user|system]` - Target scope (default: user)
+
+**Exit codes:**
+- `0` - Success
+- `1` - Error
+
+---
+
+### `pathmanager env get`
+
+Get a specific environment variable value.
+
+```bash
+# Get user environment variable
+pathmanager env get PATH
+
+# Get system environment variable (case-insensitive)
+pathmanager env get path --scope system
+```
+
+**Output (found):**
+```
+Path=C:\Users\enzov\AppData\Local\Microsoft\WindowsApps;C:\Users\enzov\AppData\Local\Programs;C:\Users\enzov\AppData\Local\Programs\Microsoft VS Code\bin;C:\Users\enzov\AppData\Local\Programs\Ollama
+```
+
+**Output (not found):**
+```
+Environment variable not found: NONEXISTENT
+```
+
+**Behavior:**
+- Case-insensitive lookup
+- Returns exact registry key casing
+
+**Exit codes:**
+- `0` - Found
+- `1` - Not found
+
+---
+
+### `pathmanager env set`
+
+Set or update an environment variable.
+
+```bash
+# Set new user variable
+pathmanager env set MY_VAR "C:\MyPath"
+
+# Update existing variable (case-insensitive)
+pathmanager env set my_var "C:\NewPath"
+
+# Set system variable (requires admin)
+pathmanager env set SYSTEM_VAR "value" --scope system
+```
+
+**Behavior:**
+- Creates new or updates existing (case-insensitive match)
+- Uses `REG_EXPAND_SZ` type (supports `%VAR%` expansion)
+- Broadcasts `WM_SETTINGCHANGE` after modification
+
+**Exit codes:**
+- `0` - Success
+- `1` - Error
+
+---
+
+### `pathmanager env delete`
+
+Delete an environment variable.
+
+```bash
+# Delete with confirmation
+pathmanager env delete MY_VAR
+
+# Delete without confirmation (force)
+pathmanager env delete MY_VAR --force
+
+# Delete system variable (requires admin)
+pathmanager env delete SYSTEM_VAR --scope system --force
+```
+
+**Options:**
+- `--force` - Skip confirmation prompt
+- `--scope [user|system]` - Target scope (default: user)
+
+**Output (with confirmation):**
+```
+Delete user environment variable 'MY_VAR'? [y/N]: y
+Deleted user environment variable: MY_VAR
+```
+
+**Exit codes:**
+- `0` - Deleted or cancelled
+- `1` - Not found or error
+
+---
+
+### `pathmanager env rename`
+
+Rename an environment variable (preserves value).
+
+```bash
+# Rename user variable
+pathmanager env rename OLD_NAME NEW_NAME
+
+# Rename system variable (requires admin)
+pathmanager env rename OLD_NAME NEW_NAME --scope system
+```
+
+**Behavior:**
+- Case-insensitive source lookup
+- Fails if target name already exists (case-insensitive)
+- Preserves original value
+- Broadcasts `WM_SETTINGCHANGE`
+
+**Exit codes:**
+- `0` - Success
+- `1` - Source not found, target exists, or error
+
+---
+
 ### `pathmanager backup`
 
 Backup current PATH to JSON file.
