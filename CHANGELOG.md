@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `env set` command - Set/update environment variable (Phase 2.3)
 - `env delete` command - Delete environment variable (Phase 2.4)
 - `env rename` command - Rename environment variable (Phase 2.5)
+- **Phase 4.1 `diff` command**: Compare two backup files showing added/removed/unchanged PATH entries with full validation (JSON syntax, v2 version, SHA-256 checksum)
 - **Phase 3.1 Backup validation**: JSON schema v2 with SHA-256 checksum, version field, created_at timestamp
 - **Phase 3.1 Error hierarchy**: PermissionDeniedError, RegistryKeyNotFoundError, BackupValidationError, BackupIntegrityError, BackupVersionError, ConfirmationCancelledError, AdminRequiredError
 - **Phase 3.2 Interactive confirmation**: `--yes` / `-y` / `--force` flags for `clear`, `delete`, `env delete` (CI automation)

@@ -643,6 +643,74 @@ Restored 5 entries to user PATH
 
 ---
 
+### `pathmanager diff`
+
+Compare two backup files and show differences (added, removed, unchanged paths).
+
+```bash
+# Compare two backup files
+pathmanager diff backup1.json backup2.json
+
+# Compare with JSON output
+pathmanager --json diff backup1.json backup2.json
+```
+
+**Output (differences found):**
+```
+Comparing backups:
+  Backup 1: backup1.json (scope: user, 5 entries)
+  Backup 2: backup2.json (scope: user, 7 entries)
+
+Added (2):
+  + C:\NewTool\bin
+  + C:\Another\Path
+
+Removed (1):
+  - C:\OldPath
+
+Unchanged (4):
+    C:\Windows\System32
+    C:\Program Files\Git\bin
+    C:\Users\user\AppData\Local\Microsoft\WindowsApps
+    C:\Users\user\.cargo\bin
+
+Summary: 2 added, 1 removed, 4 unchanged
+```
+
+**Output (identical backups):**
+```
+Comparing backups:
+  Backup 1: backup1.json (scope: user, 5 entries)
+  Backup 2: backup2.json (scope: user, 5 entries)
+
+Unchanged (5):
+    C:\Windows\System32
+    C:\Program Files\Git\bin
+    C:\Users\user\AppData\Local\Microsoft\WindowsApps
+    C:\Users\user\.cargo\bin
+    C:\Tools
+
+Summary: 0 added, 0 removed, 5 unchanged
+```
+
+**Validation performed:**
+- JSON syntax validation
+- Backup format version (must be v2)
+- SHA-256 checksum integrity check
+- Required fields: version, scope, paths, created_at, checksum
+
+**Exit codes:**
+- `0` - Backups are identical
+- `1` - Differences found, invalid JSON, checksum mismatch, unsupported version, or file not found
+
+**Behavior:**
+- Compares PATH entries by normalized path (case-insensitive, trailing slash ignored)
+- Shows added, removed, and unchanged entries
+- Works with backups from different scopes (shows scope in output)
+- Validates both backups before comparison
+
+---
+
 ## Testing Guide
 
 ### Manual Testing Checklist
@@ -667,6 +735,8 @@ Restored 5 entries to user PATH
 | `sort` | Already sorted | "Already sorted", exit 0 |
 | `backup -o file.json` | Valid output | JSON file created |
 | `restore file.json` | Valid backup | Restored, exit 0 |
+| `diff backup1.json backup2.json` | Identical backups | "Summary: 0 added, 0 removed", exit 0 |
+| `diff backup1.json backup2.json` | Different backups | Lists added/removed, exit 1 |
 
 ### Running Unit Tests
 

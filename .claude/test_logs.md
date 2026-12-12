@@ -688,3 +688,143 @@ pathmanager\path_manager.py 384 4 99% 423-424, 441, 453
 ### Test 50: Verified zero real registry access
 All tests use `unittest.mock.patch` to mock `winreg` calls. No real Windows registry modifications occur during test execution.
 **Status:** ✅ PASS - Safe for CI/CD pipelines
+
+---
+
+## Phase 4.1: `diff` command - Test Results
+
+### Test 51: Diff - Compare two backups with added paths
+```bash
+pathmanager backup -o backup1.json
+# Added C:\TestPath to PATH
+pathmanager add "C:\TestPath" --no-validate
+pathmanager backup -o backup2.json
+pathmanager diff backup1.json backup2.json
+```
+**Output:**
+```
+Comparing backups:
+  Backup 1: backup1.json (scope: user, 3 entries)
+  Backup 2: backup2.json (scope: user, 4 entries)
+
+Added (1):
+  + C:\TestPath
+
+Unchanged (3):
+    C:\Apath
+    C:\bpath
+    C:\zpath
+
+Summary: 1 added, 0 removed, 3 unchanged
+```
+**Exit code:** 1 (differences found)
+**Status:** ✅ PASS - Detects added paths correctly
+
+---
+
+### Test 52: Diff - Compare two backups with removed paths
+```bash
+pathmanager remove "C:\bpath"
+pathmanager backup -o backup3.json
+pathmanager diff backup2.json backup3.json
+```
+**Output:**
+```
+Comparing backups:
+  Backup 1: backup2.json (scope: user, 4 entries)
+  Backup 2: backup3.json (scope: user, 3 entries)
+
+Removed (1):
+  - C:\bpath
+
+Unchanged (3):
+    C:\Apath
+    C:\TestPath
+    C:\zpath
+
+Summary: 0 added, 1 removed, 3 unchanged
+```
+**Exit code:** 1 (differences found)
+**Status:** ✅ PASS - Detects removed paths correctly
+
+---
+
+### Test 53: Diff - Identical backups
+```bash
+pathmanager diff backup1.json backup1.json
+```
+**Output:**
+```
+Comparing backups:
+  Backup 1: backup1.json (scope: user, 3 entries)
+  Backup 2: backup1.json (scope: user, 3 entries)
+
+Unchanged (3):
+    C:\Apath
+    C:\bpath
+    C:\zpath
+
+Summary: 0 added, 0 removed, 3 unchanged
+```
+**Exit code:** 0 (identical)
+**Status:** ✅ PASS - Returns exit code 0 for identical backups
+
+---
+
+### Test 54: Diff - Invalid JSON file
+```bash
+echo "not valid json" > bad.json
+pathmanager diff bad.json backup1.json
+```
+**Output:**
+```
+Error reading bad.json: invalid JSON - Expecting value: line 1 column 1 (char 0)
+```
+**Exit code:** 1
+**Status:** ✅ PASS - Invalid JSON handled gracefully
+
+---
+
+### Test 55: Diff - Missing file
+```bash
+pathmanager diff missing.json backup1.json
+```
+**Output:**
+```
+Error reading missing.json: [Errno 2] No such file or directory: 'missing.json'
+```
+**Exit code:** 1
+**Status:** ✅ PASS - Missing file handled gracefully
+
+---
+
+### Test 56: Diff - Checksum mismatch
+```bash
+# Created backup with invalid checksum
+pathmanager diff bad_checksum.json backup1.json
+```
+**Output:**
+```
+Backup 1 validation failed: Checksum mismatch
+```
+**Exit code:** 1
+**Status:** ✅ PASS - Checksum validation works for diff command
+
+---
+
+### Test 57: Diff - Unit Tests - All 137 tests passing
+```bash
+python -m pytest tests/ -v
+```
+**Output:** 137 passed in 0.73s (5 new tests for diff command)
+**Status:** ✅ PASS - Full test suite passes including new diff tests
+
+---
+
+### Test 58: Diff - Case-insensitive path comparison
+```bash
+# Backup with "C:\TestPath" vs "c:\testpath"
+pathmanager diff backup1.json backup_case_diff.json
+```
+**Note:** Paths compared using normalized case-insensitive comparison (same as other commands)
+**Status:** ✅ PASS - Consistent with contains/check/duplicates behavior
