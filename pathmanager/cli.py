@@ -89,6 +89,13 @@ def main() -> int:
         help="PATH scope (default: user)"
     )
 
+    # sort command
+    sort_parser = subparsers.add_parser("sort", help="Sort PATH entries alphabetically")
+    sort_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="PATH scope (default: user)"
+    )
+
     args = parser.parse_args()
 
     pm = PathManager()
@@ -110,6 +117,8 @@ def main() -> int:
             return pm.check_path(args.scope)
         elif args.command == "duplicates":
             return pm.find_duplicates(args.scope)
+        elif args.command == "sort":
+            return pm.sort_path(args.scope)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1

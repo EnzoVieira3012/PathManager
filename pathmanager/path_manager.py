@@ -214,3 +214,23 @@ class PathManager:
         total_dupes = sum(len(v) - 1 for v in duplicates.values())
         print(f"\nTotal: {len(duplicates)} duplicate paths, {total_dupes} extra entries")
         return 1
+
+    def sort_path(self, scope: str) -> int:
+        """Sort PATH entries alphabetically (case-insensitive)."""
+        paths = self._read_path(scope)
+
+        if not paths:
+            print(f"No entries in {scope} PATH")
+            return 0
+
+        # Sort case-insensitively, preserving original case
+        sorted_paths = sorted(paths, key=lambda p: p.lower())
+
+        if sorted_paths == paths:
+            print(f"{scope.capitalize()} PATH is already sorted")
+            return 0
+
+        self._write_path(scope, sorted_paths)
+        print(f"{scope.capitalize()} PATH sorted alphabetically")
+        print(f"Entries: {len(sorted_paths)}")
+        return 0

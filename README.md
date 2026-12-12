@@ -217,6 +217,40 @@ Total: 2 duplicate paths, 2 extra entries
 
 ---
 
+### `pathmanager sort`
+
+Sort PATH entries alphabetically (case-insensitive).
+
+```bash
+# Sort user PATH
+pathmanager sort
+
+# Sort system PATH (requires admin)
+pathmanager sort --scope system
+```
+
+**Output (unsorted):**
+```
+User PATH sorted alphabetically
+Entries: 9
+```
+
+**Output (already sorted):**
+```
+User PATH is already sorted
+```
+
+**Behavior:**
+- Case-insensitive sort (preserves original case)
+- Broadcasts `WM_SETTINGCHANGE` to notify running processes
+- No-op if already sorted
+
+**Exit codes:**
+- `0` - Success (sorted or already sorted)
+- `1` - Error
+
+---
+
 ### `pathmanager backup`
 
 Backup current PATH to JSON file.
@@ -294,6 +328,8 @@ Restored 5 entries to user PATH
 | `check` | All valid | Lists all, exit 0 |
 | `duplicates` | No duplicates | "No duplicates", exit 0 |
 | `duplicates` | Has duplicates | Lists dupes, exit 1 |
+| `sort` | Unsorted PATH | Sorted alphabetically, exit 0 |
+| `sort` | Already sorted | "Already sorted", exit 0 |
 | `backup -o file.json` | Valid output | JSON file created |
 | `restore file.json` | Valid backup | Restored, exit 0 |
 
