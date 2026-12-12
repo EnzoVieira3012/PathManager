@@ -8,7 +8,7 @@ import ctypes
 import winreg
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional, Tuple, Union
 
 from pathmanager.ui import get_ui
 from rich.rule import Rule
@@ -680,7 +680,7 @@ class PathManager:
             print(f"  {i:3d}. [{exists}] {path}")
         return 0
 
-    def add_path(self, path: Path, scope: str, validate: bool = True) -> tuple[int, bool]:
+    def add_path(self, path: Path, scope: str, validate: bool = True) -> Tuple[int, bool]:
         """Add directory to PATH. Returns (exit_code, already_exists)."""
         self.require_admin(scope)
         path_str = str(path.resolve())
@@ -858,7 +858,7 @@ class PathManager:
             return 0
 
         # Track seen paths (normalized) and their indices
-        seen: dict[str, list[int]] = {}
+        seen: Dict[str, List[int]] = {}
         for i, path in enumerate(paths):
             norm = path.rstrip("\\/").lower()
             if norm not in seen:

@@ -612,7 +612,7 @@ def main() -> int:
 
         elif args.command == "duplicates":
             paths = pm._read_path(args.scope)
-            seen: dict[str, list[int]] = {}
+            seen: Dict[str, List[int]] = {}
             for i, path in enumerate(paths):
                 norm = path.rstrip("\\/").lower()
                 if norm not in seen:
