@@ -148,12 +148,46 @@ PathManager/
 ### Phase 3 — Security & Tests (4 tasks)
 | # | Task | Validation Test |
 |---|------|-----------------|
-| 3.1 | Backup validation: JSON schema + checksum | `restore` falha graciosamente em arquivo corrompido |
-| 3.2 | Interactive confirmation (`--yes` for CI) | Destrutivas (`clear`, `delete`) pedem Y/n sem flag |
-| 3.3 | Admin detection: warn/elevate for HKLM | `pathmanager list --scope system` sem admin → erro claro |
-| 3.4 | Mocked registry tests (pytest + mock) | 100% core coverage sem tocar registry real |
+| 3.1 | Backup validation: JSON schema + checksum + version | `restore` falha graciosamente em arquivo corrompido/adulterado |
+| 3.2 | Interactive confirmation (`--yes` for CI) | `clear --yes`, `delete --yes`, `env delete --yes` executam sem prompt |
+| 3.3 | Admin detection: warn/elevate for HKLM | `pathmanager list --scope system` sem admin → erro claro "Admin required" |
+| 3.4 | Mocked registry tests (pytest + mock) | 100% core coverage; testes permission failures, non-admin, malformed backups |
 
-**Checkpoint**: Suite roda em CI sem Windows admin; operações destrutivas seguras.
+**Checkpoint**: Suite roda em CI sem Windows admin; operações destrutivas seguras; backup integrity validated.
+
+### Phase 3 — Detailed Acceptance Criteria
+
+#### 3.1 Backup Validation
+- [ ] Backup JSON includes: `version`, `created_at` (ISO8601), `scope`, `checksum` (SHA-256)
+- [ ] `restore` validates JSON schema before applying
+- [ ] `restore` verifies SHA-256 checksum matches
+- [ ] `restore` rejects unsupported version
+- [ ] `restore` rejects truncated/corrupted files
+- [ ] `restore` rejects invalid JSON structure
+
+#### 3.2 Interactive Confirmation (`--yes`)
+- [ ] `clear --yes` / `clear -y` skips confirmation
+- [ ] `delete --yes` / `delete -y` skips confirmation  
+- [ ] `env delete --yes` / `env delete -y` skips confirmation
+- [ ] Without `--yes`: prompts Y/n, cancels on 'n' or Ctrl+C
+- [ ] Never auto-detect CI environment for `--yes`
+
+#### 3.3 Admin Detection
+- [ ] `is_admin()` uses `ctypes.windll.shell32.IsUserAnAdmin()`
+- [ ] `require_admin("system")` raises `AdminRequiredError` if not elevated
+- [ ] HKLM write operations call `require_admin("system")` first
+- [ ] Clear error message: "Administrator privileges required for system scope"
+- [ ] HKCU operations never require admin
+- [ ] No group membership check - only actual token elevation
+
+#### 3.4 Security Tests
+- [ ] Test non-admin HKLM write → `PermissionDeniedError` / `AdminRequiredError`
+- [ ] Test malformed backup restore → `BackupValidationError`
+- [ ] Test checksum mismatch → `BackupIntegrityError`
+- [ ] Test unsupported version → `BackupVersionError`
+- [ ] Test destructive operations cancelled → no registry changes
+- [ ] Test `--yes` flag executes without prompt
+- [ ] All tests use mocked registry (no real Windows modifications)
 
 ### Phase 4 — Advanced Features (5 tasks)
 | # | Task | Validation Test |
