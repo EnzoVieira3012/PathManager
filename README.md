@@ -16,11 +16,16 @@ Python CLI tool to manage Windows PATH environment variables. Evolving into a co
 pip install pathmanager
 ```
 
+Or install with Rich UI support:
+```bash
+pip install "pathmanager[ui]"
+```
+
 Or install from source:
 ```bash
 git clone https://github.com/EnzoVieira3012/PathManager.git
 cd PathManager
-pip install -e .
+pip install -e ".[ui]"
 ```
 
 ## Requirements
@@ -28,6 +33,112 @@ pip install -e .
 - Python 3.8+
 - Windows (uses `winreg` for registry access)
 - Administrator privileges for system-scope operations
+- **Optional**: `rich>=13.0` for enhanced UI (colors, tables, banners)
+
+---
+
+## Enhanced UI (Rich)
+
+When `rich` is installed (`pip install "pathmanager[ui]"`), PathManager uses a beautiful Rich-based interface with:
+
+- **Aurora theme** - Consistent color palette (cyan, green, yellow, red)
+- **Styled tables** - PATH entries, environment variables with status indicators
+- **Banner** - Application header on startup
+- **Progress spinners** - For long-running operations
+- **Smart color detection** - Respects terminal capabilities
+
+### Color Control
+
+| Flag | Description |
+|------|-------------|
+| `--color auto` | Auto-detect (default): colors in TTY, none in CI/pipes |
+| `--color always` | Force colors even in non-TTY (logs, CI) |
+| `--color never` | Disable all colors |
+
+### Environment Variables
+
+| Variable | Effect |
+|----------|--------|
+| `NO_COLOR` | Disable colors (standard) |
+| `FORCE_COLOR` | Force enable colors |
+| `TERM=dumb` | Disable colors |
+
+### JSON Output
+
+Use `--json` for machine-readable output (stdout only, no styling):
+
+```bash
+# JSON output for scripting
+pathmanager --json list --scope user
+{"scope":"user","paths":["C:\\Windows","C:\\Python312"]}
+
+pathmanager --json check --scope user
+{"scope":"user","total":2,"missing":0,"valid":2,"entries":[{"path":"C:\\Windows","exists":true},{"path":"C:\\Python312","exists":true}]}
+```
+
+### Suppress Banner
+
+Use `--no-banner` to skip the startup banner:
+
+```bash
+pathmanager --no-banner list
+```
+
+### Visual Examples (Rich UI)
+
+With `pip install "pathmanager[ui]"`, commands display beautiful formatted output:
+
+**List PATH entries:**
+```
+┌─────────────────────────────────────────────────────────────┐
+│ PathManager                                                 │
+│ Windows PATH Environment Manager                            │
+└─────────────────────────────────────────────────────────────┘
+User PATH entries (3):
++-----+---------+------------------+
+|  #  | Status  | Path             |
++-----+---------+------------------+
+|   1 |   ✓ OK  | C:\Windows       |
+|   2 |   ✓ OK  | C:\Python312     |
+|   3 |   ✗ MISS| C:\OldPath       |
++-----+---------+------------------+
+```
+
+**Check PATH validity:**
+```
+User PATH validation:
++-----+---------+------------------+
+|  #  | Status  | Path             |
++-----+---------+------------------+
+|   1 |   ✓ OK  | C:\Windows       |
+|   2 |   ✓ OK  | C:\Python312     |
+|   3 |   ✗ MISS| C:\OldPath       |
++-----+---------+------------------+
+
+Summary: 3 total, 1 missing, 2 valid
+```
+
+**Environment variables:**
+```
+User environment variables:
++-------------------+------------------------------------------+
+| Name              | Value                                    |
++-------------------+------------------------------------------+
+| Path              | C:\Windows;C:\Python312                  |
+| TEMP              | %USERPROFILE%\AppData\Local\Temp         |
+| MY_VAR            | custom_value                             |
++-------------------+------------------------------------------+
+
+Total: 3 variables
+```
+
+**Success/Warning/Error messages:**
+```
+✓ Added to user PATH: C:\NewPath
+⚠ Path already in user PATH: C:\Windows
+✗ Error: Administrator privileges required
+ℹ Backed up user PATH to backup.json
+```
 
 ---
 

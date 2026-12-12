@@ -2,18 +2,39 @@
 
 import argparse
 import sys
+import json
 from pathlib import Path
 
-from .path_manager import PathManager
+from .path_manager import PathManager, PathManagerError, AdminRequiredError
+from .ui import UI, get_ui, detect_color_support, ColorConfig
 
 
-def main() -> int:
+def create_parser() -> argparse.ArgumentParser:
+    """Create argument parser with all commands."""
     parser = argparse.ArgumentParser(
         prog="pathmanager",
         description="Manage Windows PATH environment variables",
     )
     parser.add_argument(
         "--version", action="version", version="%(prog)s 0.1.0"
+    )
+
+    # Global color/JSON flags
+    parser.add_argument(
+        "--color",
+        choices=["auto", "always", "never"],
+        default="auto",
+        help="Color output mode (default: auto)"
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Output JSON to stdout (clean, no styling)"
+    )
+    parser.add_argument(
+        "--no-banner",
+        action="store_true",
+        help="Suppress banner on startup"
     )
 
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -160,44 +181,248 @@ def main() -> int:
         help="Environment scope (default: user)"
     )
 
+    return parser
+
+
+def get_color_config(args) -> ColorConfig:
+    """Convert --color arg to ColorConfig."""
+    if args.color == "always":
+        return ColorConfig(enabled=True, force=True)
+    elif args.color == "never":
+        return ColorConfig(enabled=False, force=False)
+    else:  # auto
+        return ColorConfig(enabled=True, force=False)
+
+
+def print_json_result(ui: UI, data: dict) -> None:
+    """Print JSON result to stdout."""
+    ui.print_json(data)
+
+
+def main() -> int:
+    parser = create_parser()
     args = parser.parse_args()
+
+    # Initialize UI with color config
+    color_config = get_color_config(args)
+    ui = UI(color=color_config.enabled, force_color=color_config.force)
+
+    # Print banner unless --no-banner or --json
+    if not args.no_banner and not args.json:
+        ui.print_banner()
 
     pm = PathManager()
 
     try:
         if args.command == "list":
-            return pm.list_paths(args.scope)
+            paths = pm._read_path(args.scope)
+            if args.json:
+                print_json_result(ui, {"scope": args.scope, "paths": paths})
+            else:
+                ui.print_path_list(args.scope, paths)
+            return 0
+
         elif args.command == "add":
-            return pm.add_path(args.path, args.scope, args.validate)
+            result = pm.add_path(args.path, args.scope, args.validate)
+            if args.json:
+                print_json_result(ui, {"success": result == 0, "path": str(args.path), "scope": args.scope})
+            return result
+
         elif args.command == "remove":
-            return pm.remove_path(args.path, args.scope)
+            result = pm.remove_path(args.path, args.scope)
+            if args.json:
+                print_json_result(ui, {"success": result == 0, "path": str(args.path), "scope": args.scope})
+            return result
+
         elif args.command == "backup":
-            return pm.backup(args.scope, args.output)
+            # For backup, we need to capture the JSON output
+            if args.output:
+                result = pm.backup(args.scope, args.output)
+                if args.json:
+                    print_json_result(ui, {"success": result == 0, "scope": args.scope, "output": str(args.output)})
+                return result
+            else:
+                # When no output file, pm.backup prints to stdout - need to capture for JSON
+                # We'll read paths and output ourselves for JSON mode
+                paths = pm._read_path(args.scope)
+                data = {
+                    "version": 2,
+                    "scope": args.scope,
+                    "paths": paths,
+                    "created_at": __import__('datetime').datetime.utcnow().isoformat() + "Z",
+                }
+                import hashlib
+                data_copy = data.copy()
+                content = json.dumps(data_copy, sort_keys=True, separators=(",", ":"))
+                data["checksum"] = f"sha256:{hashlib.sha256(content.encode()).hexdigest()}"
+
+                if args.json:
+                    print_json_result(ui, data)
+                else:
+                    ui.stderr_console.print(json.dumps(data, indent=2))
+                return 0
+
         elif args.command == "restore":
-            return pm.restore(args.backup_file, args.scope)
+            result = pm.restore(args.backup_file, args.scope)
+            if args.json:
+                print_json_result(ui, {"success": result == 0, "backup_file": str(args.backup_file), "scope": args.scope})
+            return result
+
         elif args.command == "contains":
-            return pm.contains_path(args.path, args.scope)
+            paths = pm._read_path(args.scope)
+            path_str = str(args.path.resolve()).rstrip("\\/")
+            found = any(p.rstrip("\\/").lower() == path_str.lower() for p in paths)
+
+            if args.json:
+                print_json_result(ui, {"found": found, "path": str(args.path), "scope": args.scope})
+            else:
+                if found:
+                    ui.print_success(f"Found in {args.scope} PATH: {path_str}")
+                else:
+                    ui.print_error(f"Not found in {args.scope} PATH: {path_str}")
+            return 0 if found else 1
+
         elif args.command == "check":
-            return pm.check_path(args.scope)
+            paths = pm._read_path(args.scope)
+            if args.json:
+                results = []
+                missing_count = 0
+                for path in paths:
+                    from pathlib import Path as PathLib
+                    exists = PathLib(path).exists()
+                    if not exists:
+                        missing_count += 1
+                    results.append({"path": path, "exists": exists})
+                print_json_result(ui, {
+                    "scope": args.scope,
+                    "total": len(paths),
+                    "missing": missing_count,
+                    "valid": len(paths) - missing_count,
+                    "entries": results
+                })
+                return 1 if missing_count > 0 else 0
+            else:
+                return pm.check_path(args.scope)
+
         elif args.command == "duplicates":
-            return pm.find_duplicates(args.scope)
+            paths = pm._read_path(args.scope)
+            seen: dict[str, list[int]] = {}
+            for i, path in enumerate(paths):
+                norm = path.rstrip("\\/").lower()
+                if norm not in seen:
+                    seen[norm] = []
+                seen[norm].append(i)
+            duplicates = {norm: indices for norm, indices in seen.items() if len(indices) > 1}
+
+            if args.json:
+                dup_list = []
+                for norm, indices in duplicates.items():
+                    dup_list.append({"path": paths[indices[0]], "indices": [i + 1 for i in indices]})
+                print_json_result(ui, {
+                    "scope": args.scope,
+                    "duplicates": dup_list,
+                    "total_duplicate_paths": len(duplicates),
+                    "total_extra_entries": sum(len(v) - 1 for v in duplicates.values())
+                })
+                return 1 if duplicates else 0
+            else:
+                return pm.find_duplicates(args.scope)
+
         elif args.command == "sort":
-            return pm.sort_path(args.scope)
+            paths = pm._read_path(args.scope)
+            sorted_paths = sorted(paths, key=lambda p: p.lower())
+            changed = sorted_paths != paths
+            if changed:
+                pm._write_path(args.scope, sorted_paths)
+            if args.json:
+                print_json_result(ui, {
+                    "success": True,
+                    "scope": args.scope,
+                    "changed": changed,
+                    "entries": len(sorted_paths)
+                })
+            return 0
+
         elif args.command == "clear":
-            return pm.clear_path(args.scope, args.dry_run, args.force)
+            result = pm.clear_path(args.scope, args.dry_run, args.force)
+            if args.json:
+                paths = pm._read_path(args.scope)
+                missing = [(i, p) for i, p in enumerate(paths) if not Path(p).exists()]
+                print_json_result(ui, {
+                    "success": result == 0,
+                    "scope": args.scope,
+                    "dry_run": args.dry_run,
+                    "would_remove": len(missing),
+                    "removed": 0 if args.dry_run else len(missing)
+                })
+            return result
+
         elif args.command == "env":
             if args.env_command == "list":
-                return pm.list_env(args.scope)
+                env_vars = pm._read_env_vars(args.scope)
+                if args.json:
+                    print_json_result(ui, {"scope": args.scope, "variables": env_vars})
+                else:
+                    ui.print_env_list(args.scope, env_vars)
+                return 0
+
             elif args.env_command == "get":
-                return pm.get_env(args.name, args.scope)
+                env_vars = pm._read_env_vars(args.scope)
+                value = None
+                actual_name = args.name
+                if args.name in env_vars:
+                    value = env_vars[args.name]
+                else:
+                    for key, val in env_vars.items():
+                        if key.lower() == args.name.lower():
+                            value = val
+                            actual_name = key
+                            break
+
+                if args.json:
+                    print_json_result(ui, {
+                        "found": value is not None,
+                        "name": actual_name if value else args.name,
+                        "value": value,
+                        "scope": args.scope
+                    })
+                return 0 if value is not None else 1
+
             elif args.env_command == "set":
-                return pm.set_env(args.name, args.value, args.scope)
+                result = pm.set_env(args.name, args.value, args.scope)
+                if args.json:
+                    print_json_result(ui, {"success": result == 0, "name": args.name, "scope": args.scope})
+                return result
+
             elif args.env_command == "delete":
-                return pm.delete_env(args.name, args.scope, args.force)
+                result = pm.delete_env(args.name, args.scope, args.force)
+                if args.json:
+                    print_json_result(ui, {"success": result == 0, "name": args.name, "scope": args.scope})
+                return result
+
             elif args.env_command == "rename":
-                return pm.rename_env(args.old_name, args.new_name, args.scope)
+                result = pm.rename_env(args.old_name, args.new_name, args.scope)
+                if args.json:
+                    print_json_result(ui, {"success": result == 0, "old_name": args.old_name, "new_name": args.new_name, "scope": args.scope})
+                return result
+
+    except AdminRequiredError as e:
+        if args.json:
+            print_json_result(ui, {"success": False, "error": str(e), "code": "ADMIN_REQUIRED"})
+        else:
+            ui.print_error(str(e))
+        return 1
+    except PathManagerError as e:
+        if args.json:
+            print_json_result(ui, {"success": False, "error": str(e), "code": type(e).__name__})
+        else:
+            ui.print_error(str(e))
+        return 1
     except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
+        if args.json:
+            print_json_result(ui, {"success": False, "error": str(e), "code": "UNEXPECTED_ERROR"})
+        else:
+            ui.print_error(f"Unexpected error: {e}")
         return 1
 
     return 0
