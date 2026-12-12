@@ -955,3 +955,95 @@ pathmanager undo
 ```
 **Note:** History stored in `%APPDATA%\PathManager\history\` persists across sessions
 **Status:** ✅ PASS - History survives process restart
+
+---
+
+## Phase 4.3: `history` command - Test Results
+
+### Test 67: History - Show user PATH history
+```bash
+pathmanager history
+```
+**Output:** Shows 20 most recent entries with timestamps, entry counts, checksums, and path previews
+**Exit code:** 0
+**Status:** ✅ PASS - History displays correctly with all metadata
+
+---
+
+### Test 68: History - Limit output with --limit
+```bash
+pathmanager history --limit 5
+```
+**Output:** Shows only 5 most recent entries
+**Exit code:** 0
+**Status:** ✅ PASS - Limit parameter works correctly
+
+---
+
+### Test 69: History - Show all entries with --limit 0
+```bash
+pathmanager history --limit 0
+```
+**Output:** Shows all history entries (no limit)
+**Exit code:** 0
+**Status:** ✅ PASS - Limit=0 shows all entries
+
+---
+
+### Test 70: History - System scope (no history)
+```bash
+pathmanager history --scope system
+```
+**Output:** "No history found for system scope"
+**Exit code:** 0
+**Status:** ✅ PASS - Handles missing history gracefully
+
+---
+
+### Test 71: History - Invalid JSON handling
+```bash
+# Corrupt history file
+pathmanager history
+```
+**Output:** Error message with details
+**Exit code:** 1
+**Status:** ✅ PASS - Invalid JSON handled gracefully
+
+---
+
+### Test 72: History - Unit Tests - All 148 tests passing
+```bash
+python -m pytest tests/ -v
+```
+**Output:** 148 passed in 0.68s (6 new tests for history command)
+**Status:** ✅ PASS - Full test suite passes including new history tests
+
+---
+
+### Test 73: History - Timestamp formatting
+```bash
+pathmanager history
+```
+**Output:** Timestamps displayed as "YYYY-MM-DD HH:MM:SS UTC" (human-readable)
+**Note:** ISO format timestamps converted for readability
+**Status:** ✅ PASS - Human-readable timestamps
+
+---
+
+### Test 74: History - Path preview (first 3 paths)
+```bash
+pathmanager history
+```
+**Output:** Shows first 3 paths with "... and N more" for longer lists
+**Status:** ✅ PASS - Path preview works correctly
+
+---
+
+### Test 75: History - Separate history per scope
+```bash
+pathmanager history --scope user
+pathmanager history --scope system
+```
+**Output:** Separate history files maintained for user and system scopes
+**Note:** Files: user_history.json, system_history.json in %APPDATA%\PathManager\history\
+**Status:** ✅ PASS - Per-scope history isolation works
