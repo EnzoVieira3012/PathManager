@@ -1,0 +1,275 @@
+# PathManager - Development Context
+
+## Project Overview
+Python CLI tool to manage Windows PATH environment variables, evolving into a complete **Windows Environment Manager**.
+
+---
+
+## Original Vision (from GPT consultation)
+
+### Phase 1 - Essential PATH Management
+- `contains` - verificar se diretório está no PATH
+- `check` - verificar se diretórios existem
+- `duplicates` - encontrar caminhos duplicados
+- `sort` - organizar diretórios
+- `clear` - limpar entradas inválidas com confirmação
+
+### Phase 2 - Environment Variables Management
+- `env list` - listar variáveis
+- `env get` - consultar variável
+- `env set` - criar/atualizar variável
+- `env delete` - remover variável
+- `env rename` - renomear variável
+- `env export` - exportar variáveis JSON
+
+### Phase 3 - Environment Diagnostics
+- Detectar entradas inexistentes
+- Identificar duplicações
+- Detectar entradas vazias
+- Verificar problemas de expansão de variáveis
+- Identificar problemas de configuração
+
+### Phase 4 - Backup & Recovery
+- Backup completo das variáveis
+- Backup separado User/System
+- Histórico de alterações
+- Restaurar apenas uma variável
+- Restaurar PATH sem sobrescrever outras variáveis
+
+### Phase 5 - Advanced Features
+| Feature | Description |
+|---------|-------------|
+| Profile | Criar perfis de configuração |
+| Diff | Comparar ambiente atual com backup |
+| Undo | Desfazer última alteração |
+| History | Histórico de modificações |
+| Search | Pesquisar diretórios e variáveis |
+| Import | Importar configurações de JSON |
+| Validate | Validar configurações antes de aplicar |
+| Expand | Resolver referências como `%JAVA_HOME%` |
+| Interactive | Menu interativo no terminal |
+| Doctor | Diagnóstico completo do ambiente |
+
+**Doctor output example:**
+```
+PathManager Environment Diagnostics
+
+[OK] PATH configuration
+[OK] JAVA_HOME
+[OK] Python installation
+[WARN] Duplicate entries detected
+[WARN] 2 directories do not exist
+[OK] Environment variables
+
+Summary:
+  5 checks passed
+  2 warnings
+  0 errors
+```
+
+---
+
+## Proposed Architecture (Future)
+
+```
+PathManager/
+│
+├── pathmanager/
+│ ├── __init__.py
+│ ├── cli.py
+│ ├── path_manager.py
+│ │
+│ ├── core/
+│ │ ├── registry.py
+│ │ ├── environment.py
+│ │ ├── validator.py
+│ │ └── backup.py
+│ │
+│ ├── services/
+│ │ ├── path_service.py
+│ │ ├── env_service.py
+│ │ ├── diagnostic_service.py
+│ │ └── history_service.py
+│ │
+│ └── utils/
+│ ├── formatting.py
+│ └── permissions.py
+│
+├── tests/
+│ ├── test_path_manager.py
+│ ├── test_environment.py
+│ ├── test_backup.py
+│ └── test_validator.py
+│
+├── README.md
+├── pyproject.toml
+└── .gitignore
+```
+
+---
+
+## Technical Considerations (Critical)
+
+1. **User vs System**: Nunca misturar as duas configurações
+2. **Permissions**: Operações HKLM precisam privilégios admin
+3. **PATH preservation**: Preservar entradas e ordem ao add/remove
+4. **Expandable variables**: Considerar `%JAVA_HOME%\bin`
+5. **Backup safety**: Validar arquivo antes de restaurar
+6. **Concurrency**: Evitar sobrescrever alterações entre read/write
+7. **Notification**: `WM_SETTINGCHANGE` após alterações
+8. **Testing**: Registry simulado/mockado - não tocar PATH real nos testes
+
+---
+
+## Development Roadmap (Action Plan)
+
+### Phase 1 — PATH Management (5 tasks)
+| # | Task | Validation Test |
+|---|------|-----------------|
+| 1.1 | `contains <path>` | `pathmanager contains "C:\Python312"` → exit 0/1 + msg |
+| 1.2 | `check` | `pathmanager check` → mostra `[MISSING]` com contagem |
+| 1.3 | `duplicates` | `pathmanager duplicates` lista pares duplicados |
+| 1.4 | `sort [--scope]` | `pathmanager sort` → PATH reordenado, broadcast enviado |
+| 1.5 | `clear [--dry-run] [--scope]` | `pathmanager clear --dry-run` preview; sem flag → confirma + executa |
+
+**Checkpoint**: `pathmanager list` + todos subcomandos funcionando isolados e em sequência.
+
+### Phase 2 — Environment Variables (5 tasks)
+| # | Task | Validation Test |
+|---|------|-----------------|
+| 2.1 | `env list [--scope]` | `pathmanager env list` → tabela formatada |
+| 2.2 | `env get <name> [--scope]` | `pathmanager env get JAVA_HOME` → imprime valor ou erro |
+| 2.3 | `env set <name> <value> [--scope] [--expand]` | `pathmanager env set FOO "C:\bar"` → persiste no registry |
+| 2.4 | `env delete <name> [--scope]` | `pathmanager env delete FOO` → prompt Y/n → remove |
+| 2.5 | `env rename <old> <new> [--scope]` | `pathmanager env rename FOO BAR` → antigo some, novo aparece |
+
+**Checkpoint**: CRUD completo user/system; `env export` opcional.
+
+### Phase 3 — Security & Tests (4 tasks)
+| # | Task | Validation Test |
+|---|------|-----------------|
+| 3.1 | Backup validation: JSON schema + checksum | `restore` falha graciosamente em arquivo corrompido |
+| 3.2 | Interactive confirmation (`--yes` for CI) | Destrutivas (`clear`, `delete`) pedem Y/n sem flag |
+| 3.3 | Admin detection: warn/elevate for HKLM | `pathmanager list --scope system` sem admin → erro claro |
+| 3.4 | Mocked registry tests (pytest + mock) | 100% core coverage sem tocar registry real |
+
+**Checkpoint**: Suite roda em CI sem Windows admin; operações destrutivas seguras.
+
+### Phase 4 — Advanced Features (5 tasks)
+| # | Task | Validation Test |
+|---|------|-----------------|
+| 4.1 | `diff <backup1> <backup2>` | Mostra added/removed/changed por variável |
+| 4.2 | `undo` | `add` → `undo` PATH volta ao estado anterior |
+| 4.3 | `history [--limit]` | `pathmanager history` → timestamp + ação + detalhes |
+| 4.4 | `profile save\|load\|list <name>` | `profile save dev` → `profile load dev` restaura tudo |
+| 4.5 | `doctor` | Output formatado OK/WARN/ERROR + summary |
+
+**Checkpoint**: `doctor` detecta issues reais no ambiente de dev.
+
+### Phase 5 — Distribution (4 tasks)
+| # | Task | Validation Test |
+|---|------|-----------------|
+| 5.1 | Interactive CLI (no args = menu) | Navegação por setas, executa subcomandos |
+| 5.2 | Documentation: `--help`, README, exemplos | `pathmanager --help` cobre tudo; README com quickstart |
+| 5.3 | Clean Windows tests (VM/CI) + matrix 3.8-3.12 | GitHub Actions verde em todas versões |
+| 5.4 | PyPI publish: `pip install pathmanager` | Pacote instalável, entry point funcional |
+
+**Checkpoint**: `pip install pathmanager` máquina limpa → `pathmanager doctor` funciona.
+
+---
+
+## Execution Order
+```
+Fase 1 → (teste) → Fase 2 → (teste) → Fase 3 → (teste) → Fase 4 → (teste) → Fase 5
+```
+Cada fase entrega CLI **usável independentemente**. Validação no Windows antes de autorizar próxima.
+
+---
+
+## Decisions Made
+
+### Architecture
+- **Core separation**: `cli.py` (interface) + `path_manager.py` (business logic)
+- **Registry access**: Direct `winreg` for HKCU (user) and HKLM (system)
+- **Broadcast**: `WM_SETTINGCHANGE` sent after modifications
+- **Testing**: Mocked registry (no real Windows modifications during tests)
+
+### Technical
+- Case-insensitive path comparison (Windows behavior)
+- Trailing slash normalization for path matching
+- Exit codes: 0 = success/found, 1 = not found/error
+- `--scope user|system` flag for all PATH commands
+- Admin required for system scope operations
+
+### Rejected
+- Interactive CLI from start (deferred to Phase 5)
+- Cross-platform support (Windows-only for now)
+- GUI interface (CLI-first approach)
+
+---
+
+## Current State
+
+### Completed (Phase 1.1)
+- ✅ `contains <path>` - check if directory exists in PATH
+- **Implementation**: `PathManager.contains_path()` com normalização trailing slash + case-insensitive
+- **CLI**: `pathmanager contains <path> [--scope user|system]`
+- **Tests**: 4 novos testes passing (found, not_found, case_insensitive, trailing_slash) + 11 existentes = **15 passing**
+- **Branch**: `feature/phase1-contains` from `develop`
+- **Commit**: `a7f6a32` - feat: add contains command
+- **Push**: `origin/feature/phase1-contains`
+
+### In Progress
+- 🔄 **Task 1.2**: `check` - list invalid/missing PATH entries
+
+### Next
+- Task 1.3: `duplicates`
+- Task 1.4: `sort`
+- Task 1.5: `clear`
+
+---
+
+## Test Results History
+
+### Run 1 - Initial (11 tests)
+```
+tests/test_path_manager.py::TestPathManager::test_read_path_user PASSED
+tests/test_path_manager.py::TestPathManager::test_read_path_empty PASSED
+tests/test_path_manager.py::TestPathManager::test_write_path PASSED
+tests/test_path_manager.py::TestPathManager::test_add_path_new PASSED
+tests/test_path_manager.py::TestPathManager::test_add_path_duplicate PASSED
+tests/test_path_manager.py::TestPathManager::test_add_path_invalid PASSED
+tests/test_path_manager.py::TestPathManager::test_remove_path PASSED
+tests/test_path_manager.py::TestPathManager::test_remove_path_not_found PASSED
+tests/test_path_manager.py::TestPathManager::test_backup_to_file PASSED
+tests/test_path_manager.py::TestPathManager::test_restore_from_file PASSED
+tests/test_path_manager.py::TestPathManager::test_restore_invalid_json PASSED
+```
+
+### Run 2 - After contains (15 tests)
+```
+tests/test_path_manager.py::TestPathManager::test_contains_path_found PASSED
+tests/test_path_manager.py::TestPathManager::test_contains_path_not_found PASSED
+tests/test_path_manager.py::TestPathManager::test_contains_path_case_insensitive PASSED
+tests/test_path_manager.py::TestPathManager::test_contains_path_trailing_slash PASSED
+```
+Total: **15 passed**
+
+---
+
+## Manual Test Results (Terminal)
+
+### contains command
+```bash
+# Found
+pathmanager contains "C:\Users\enzov\AppData\Local\Microsoft\WindowsApps"
+→ Found in user PATH: C:\Users\enzov\AppData\Local\Microsoft\WindowsApps (exit 0)
+
+# Not found
+pathmanager contains "C:\Inexistente"
+→ Not found in user PATH: C:\Inexistente (exit 1)
+
+# System scope with trailing slash normalization
+pathmanager contains "C:\Program Files\nodejs" --scope system
+→ Found in system PATH: C:\Program Files\nodejs (exit 0)
+```
