@@ -804,6 +804,93 @@ PATH History (user scope, showing 20 entries):
 
 ---
 
+### `pathmanager profile`
+
+Manage named PATH configuration profiles (save, load, list, delete).
+
+```bash
+# Save current user PATH as profile "dev"
+pathmanager profile save dev
+
+# Save current system PATH as profile "prod" (requires admin)
+pathmanager profile save prod --scope system
+
+# List all saved profiles
+pathmanager profile list
+
+# Load profile "dev" to user PATH
+pathmanager profile load dev
+
+# Load profile "prod" to system PATH (requires admin)
+pathmanager profile load prod --scope system
+
+# Delete a profile
+pathmanager profile delete dev
+
+# JSON output for scripting
+pathmanager --json profile list
+```
+
+**Subcommands:**
+- `save <name>` - Save current PATH as named profile
+- `load <name>` - Load PATH from named profile
+- `list` - List all saved profiles
+- `delete <name>` - Delete a saved profile
+
+**Options:**
+- `--scope [user|system]` - Target scope (default: user)
+
+**Output (list):**
+```
+Saved Profiles (2):
+  dev (user scope, 3 entries)
+      Created: 2026-12-12 22:49:44 UTC
+  prod (system scope, 15 entries)
+      Created: 2026-12-12 22:49:54 UTC
+```
+
+**Output (save):**
+```
+Saved profile 'dev' (user scope, 3 entries)
+```
+
+**Output (load):**
+```
+Loaded profile 'dev' (3 entries restored to user PATH)
+```
+
+**Output (delete):**
+```
+Deleted profile 'dev'
+```
+
+**JSON Output (list):**
+```json
+{"profiles":[{"name":"dev","scope":"user","entries":3,"created_at":"2026-12-12T22:49:44.123456Z"},{"name":"prod","scope":"system","entries":15,"created_at":"2026-12-12T22:49:54.789012Z"}]}
+```
+
+**Features:**
+- Named profiles for different environments (dev, prod, testing, etc.)
+- Per-scope storage (user/system) - profiles saved with scope metadata
+- SHA-256 checksum validation on load (detects corruption/tampering)
+- Profiles persisted in `%APPDATA%\PathManager\history\profiles\`
+- JSON format with metadata (name, scope, paths, timestamp, checksum)
+- Cross-scope loading with warning (user profile → system PATH)
+
+**Exit codes:**
+- `0` - Success
+- `1` - Profile not found, checksum mismatch, scope requires admin, or error
+
+**Safety:**
+- Validates SHA-256 checksum before loading
+- Warns on cross-scope load (user→system or system→user)
+- Requires admin for system scope operations
+- Profiles stored separately from backup/history
+
+---
+
+## Testing Guide
+
 ## Testing Guide
 
 ### Manual Testing Checklist

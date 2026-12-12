@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Phase 4.1 `diff` command**: Compare two backup files showing added/removed/unchanged PATH entries with full validation (JSON syntax, v2 version, SHA-256 checksum)
 - **Phase 4.2 `undo` command**: Undo last PATH modification using history stack (auto-saved before add/remove/sort/clear), up to 50 entries per scope, persisted in `%APPDATA%\PathManager\history\`
 - **Phase 4.3 `history` command**: Show PATH modification history with timestamps, entry counts, checksums, and path previews; configurable limit (default 20, 0 for all), separate per scope
+- **Phase 4.4 `profile` command**: Named PATH profiles (save, load, list, delete) with per-scope storage, SHA-256 checksum validation, cross-scope loading with warning; persisted in `%APPDATA%\PathManager\history\profiles\`
 - **Phase 3.1 Backup validation**: JSON schema v2 with SHA-256 checksum, version field, created_at timestamp
 - **Phase 3.1 Error hierarchy**: PermissionDeniedError, RegistryKeyNotFoundError, BackupValidationError, BackupIntegrityError, BackupVersionError, ConfirmationCancelledError, AdminRequiredError
 - **Phase 3.2 Interactive confirmation**: `--yes` / `-y` / `--force` flags for `clear`, `delete`, `env delete` (CI automation)
