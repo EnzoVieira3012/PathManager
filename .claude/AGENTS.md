@@ -141,6 +141,8 @@ Antes de considerar task completa:
 - [ ] **Executar `/documentation` skill** para analisar e atualizar docs
 - [ ] `README.md` atualizado **ANTES** de commit/push se novo comando
 - [ ] `CHANGELOG.md` atualizado para mudanças significativas
+- [ ] **Executar validador de fase** (`.claude/validate_phase.py`) - PASS
+- [ ] **Code review** (4 agents: quality, security, testing, docs) - PASS
 - [ ] **Permissão do usuário** para commit
 - [ ] **Permissão do usuário** para push
 - [ ] **Permissão do usuário** para PR
