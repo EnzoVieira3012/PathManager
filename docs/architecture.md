@@ -2,312 +2,215 @@
 
 ## Overview
 
-PathManager follows **Hexagonal Architecture (Ports & Adapters)** — also known as Clean Architecture. This ensures:
-
-- **Domain isolation**: Core business logic has zero external dependencies
-- **Testability**: Adapters can be mocked; 100% unit test coverage on domain
-- **Flexibility**: Swap registry/filesystem implementations without touching domain
-- **Maintainability**: Clear separation of concerns
+PathManager currently uses a **modular monolithic architecture** with clear separation of concerns. A full **Hexagonal Architecture (Ports & Adapters)** migration is planned for v2.0.
 
 ---
 
-## Layer Diagram
-
-```mermaid
-graph TB
-    subgraph CLI["CLI Adapter (cli.py)"]
-        direction TB
-        PARSER[Argument Parser]
-        HANDLERS[Command Handlers]
-        UI[UI Module]
-    end
-
-    subgraph APP["Application Service (path_manager.py)"]
-        direction TB
-        ORCH[Orchestration]
-        PATH_OPS[Path Operations]
-        ENV_OPS[Env Operations]
-        BACKUP[Backup/Restore]
-        HISTORY[History/Undo]
-        PROFILE[Profiles]
-        DOCTOR[Diagnostics]
-    end
-
-    subgraph DOMAIN["Domain Core (Zero External Deps)"]
-        direction TB
-        MODELS[Models/Value Objects]
-        PORTS[Ports/Interfaces]
-        SERVICES[Domain Services]
-    end
-
-    subgraph ADAPTERS["Adapters (Concrete Implementations)"]
-        direction TB
-        REG[Registry Adapter<br/>Windows winreg]
-        FS[Filesystem Adapter<br/>JSON Backup]
-        WINNOTIF[Windows Notifier<br/>WM_SETTINGCHANGE]
-    end
-
-    CLI --> APP
-    APP --> DOMAIN
-    DOMAIN --> PORTS
-    PORTS -.->|implements| REG
-    PORTS -.->|implements| FS
-    PORTS -.->|implements| WINNOTIF
-```
-
----
-
-## Dependency Rule
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                      OUTER LAYERS                               │
-│  CLI Adapter ──► Application ──► Domain Services ──► Ports     │
-│                            │                    ▲               │
-│                            ▼                    │               │
-│                  Registry Adapter  ◄────────────┘               │
-│                  Filesystem Adapter                               │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-**Key principle**: Inner layers never depend on outer layers. Adapters implement Port interfaces defined by Domain.
-
----
-
-## Directory Structure
+## Current Structure (v1.x)
 
 ```
 pathmanager/
-├── __init__.py              # Version, exports
-├── cli.py                   # CLI Adapter - entry point, argument parsing
-├── path_manager.py          # Application Service - orchestration
+├── __init__.py          # Version, exports
+├── cli.py               # CLI Adapter - argument parsing, command routing
+├── path_manager.py      # Core Logic - all PATH/env operations, registry access
+└── ui.py                # Presentation - Rich formatting, tables, panels, prompts
+```
+
+### Responsibilities
+
+| Module | Responsibility |
+|--------|----------------|
+| `cli.py` | Entry point, argparse, command dispatch, I/O handling, interactive mode |
+| `path_manager.py` | Registry read/write, PATH operations, env var CRUD, backup/restore, history, profiles, doctor |
+| `ui.py` | Rich-based visual output, tables, panels, banners, prompts, color/TTY detection |
+
+### Dependency Flow
+
+```
+User Input
+    │
+    ▼
+cli.py (argparse, dispatch)
+    │
+    ▼
+path_manager.py (core operations)
+    │
+    ├── winreg (Windows Registry)  ──► HKCU/HKLM
+    ├── json (file I/O)            ──► backup files
+    ├── ctypes                     ──► WM_SETTINGCHANGE broadcast
+    └── ui.py (Rich formatting)    ──► Terminal output
+```
+
+---
+
+## Planned v2.0 Hexagonal Structure
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    ADAPTERS (Outer Layer)                       │
+│  ┌──────────────┐  ┌──────────────────┐  ┌──────────────────┐  │
+│  │ cli.py       │  │ Registry Adapter │  │ Filesystem Adpt. │  │
+│  │ CLI Adapter  │  │ Windows Registry │  │ JSON Backup      │  │
+│  └──────┬───────┘  └────────┬─────────┘  └────────┬─────────┘  │
+└─────────┼───────────────────┼────────────────────┼──────────────┘
+          │                   │                    │
+          ▼                   │                    │
+┌─────────────────────────────────────────────────────────────────┐
+│                    APPLICATION LAYER                            │
+│  ┌──────────────────────────────────────────────────────────┐   │
+│  │ path_manager.py  →  Application Service                  │   │
+│  └────────────────────────────┬─────────────────────────────┘   │
+└───────────────────────────────┼──────────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                      DOMAIN LAYER (Core)                        │
+│  ┌──────────────────────┐  ┌────────────────────────────────┐  │
+│  │ Domain Services      │  │ Domain Ports (Interfaces)      │  │
+│  │ Business Logic       │◄──►│ • PathRepository             │  │
+│  │                      │      │ • EnvRepository            │  │
+│  └──────────────────────┘      │ • BackupRepository         │  │
+│                                │ • Notifier                 │  │
+│                                └─────────────┬──────────────┘  │
+└─────────────────────────────────────────────┼──────────────────┘
+                                              │
+                    ┌─────────────────────────┼─────────────────────────┐
+                    ▼                         ▼                         ▼
+           ┌───────────────┐          ┌───────────────┐          ┌───────────────┐
+           │ Registry      │          │ Filesystem    │          │ Notifier      │
+           │ Adapter       │          │ Adapter       │          │ WM_SETTINGCHG │
+           │ (implements)  │          │ (implements)  │          │ (implements)  │
+           └───────────────┘          └───────────────┘          └───────────────┘
+```
+
+### Target Directory Structure (v2.0)
+
+```
+pathmanager/
+├── __init__.py
+├── cli.py                           # Adapter: CLI (entry point)
+├── path_manager.py                  # Application Service (orchestration)
 │
-├── domain/                  # CORE - Zero external dependencies
+├── domain/                          # CORE - Zero external dependencies
 │   ├── __init__.py
-│   ├── models.py            # Entities, Value Objects, Result types
-│   ├── ports/               # Interfaces (Ports)
+│   ├── models.py                    # Entities, Value Objects, Result types
+│   ├── ports/                       # Interfaces (Ports)
 │   │   ├── __init__.py
-│   │   ├── path_repository.py      # Path read/write
-│   │   ├── env_repository.py       # Env var read/write
-│   │   ├── backup_repository.py    # Backup read/write/validate
-│   │   └── notifier.py             # Environment change notification
-│   └── services/            # Domain Services (pure business logic)
+│   │   ├── path_repository.py
+│   │   ├── env_repository.py
+│   │   ├── backup_repository.py
+│   │   └── notifier.py
+│   └── services/                    # Domain Services (pure business logic)
 │       ├── __init__.py
-│       ├── path_service.py         # Path operations
-│       ├── env_service.py          # Env var operations
-│       ├── diagnostic_service.py   # Doctor checks
-│       └── history_service.py      # History/undo
+│       ├── path_service.py
+│       ├── env_service.py
+│       ├── diagnostic_service.py
+│       └── history_service.py
 │
-├── adapters/                # Concrete implementations
+├── adapters/                        # Concrete implementations
 │   ├── __init__.py
-│   ├── registry/            # Windows Registry Adapter
+│   ├── registry/                    # Windows Registry Adapter
 │   │   ├── __init__.py
 │   │   ├── path_registry_repository.py
 │   │   ├── env_registry_repository.py
 │   │   └── windows_notifier.py
-│   ├── filesystem/          # File System Adapter
+│   ├── filesystem/                  # File System Adapter
 │   │   ├── __init__.py
 │   │   └── json_backup_repository.py
-│   └── cli/                 # CLI Presentation Adapter
+│   └── cli/                         # CLI Presentation Adapter
 │       ├── __init__.py
 │       ├── formatters.py
 │       └── prompts.py
 │
-├── application/             # Use Cases (future)
+├── application/                     # Use Cases
 │   ├── __init__.py
 │   ├── use_cases/
 │   └── dto.py
 │
-└── utils/                   # Shared utilities
+└── utils/                           # Shared utilities
     ├── __init__.py
-    ├── permissions.py       # Admin detection
-    └── validation.py        # Input validation
+    ├── permissions.py               # Admin detection
+    └── validation.py                # Input validation
 ```
 
----
+### Dependency Rule (v2.0)
 
-## Core Components
-
-### Domain Models (`domain/models.py`)
-
-| Type | Purpose |
-|------|---------|
-| `PathEntry` | Single PATH directory with validation status |
-| `EnvVariable` | Name/value pair with scope |
-| `BackupData` | v2 backup structure with checksum |
-| `DoctorResult` | Individual health check result |
-| `HistoryEntry` | Modification audit record |
-| `Profile` | Named PATH configuration |
-| `Result` | Success/error wrapper (no exceptions for flow) |
-
-### Domain Ports (`domain/ports/`)
-
-| Port | Methods | Purpose |
-|------|---------|---------|
-| `PathRepository` | `read(scope)`, `write(scope, paths)` | PATH persistence |
-| `EnvRepository` | `list(scope)`, `get(scope, name)`, `set(...)`, `delete(...)`, `rename(...)` | Env var persistence |
-| `BackupRepository` | `save(data)`, `load(file)`, `validate(data)` | Backup persistence |
-| `Notifier` | `broadcast_change()` | Notify OS of changes |
-
-### Domain Services (`domain/services/`)
-
-| Service | Responsibility |
-|---------|----------------|
-| `PathService` | Add, remove, check, duplicates, sort, clear, contains |
-| `EnvService` | CRUD for environment variables |
-| `DiagnosticService` | 8 doctor health checks |
-| `HistoryService` | Record, list, undo modifications |
-
----
-
-## Application Service (`path_manager.py`)
-
-Orchestrates use cases by coordinating Domain Services + Ports:
-
-```python
-class PathManager:
-    def __init__(self):
-        self.path_repo = PathRegistryRepository()
-        self.env_repo = EnvRegistryRepository()
-        self.backup_repo = JsonBackupRepository()
-        self.notifier = WindowsNotifier()
-        
-        self.path_service = PathService(self.path_repo, self.notifier, self.history_service)
-        self.env_service = EnvService(self.env_repo, self.notifier)
-        self.diagnostic_service = DiagnosticService(self.path_repo)
-        self.history_service = HistoryService(self.path_repo)
+```
+Domain → Ports ← Adapters (Inversion of Control)
 ```
 
-**Methods by category:**
-- **PATH**: `list_paths`, `add_path`, `remove_path`, `contains_path`, `check_path`, `find_duplicates`, `sort_path`, `clear_path`
-- **Env**: `list_env_vars`, `get_env_var`, `set_env_var`, `delete_env_var`, `rename_env_var`
-- **Backup**: `backup_to_file`, `restore_from_file`, `diff_backups`
-- **History**: `undo`, `history_list`
-- **Profiles**: `profile_save`, `profile_load`, `profile_list`, `profile_delete`
-- **Doctor**: `doctor`
-
----
-
-## Adapters
-
-### Registry Adapter (`adapters/registry/`)
-
-| File | Purpose |
-|------|---------|
-| `path_registry_repository.py` | Read/write PATH from `HKCU\Environment` or `HKLM\...\Environment` |
-| `env_registry_repository.py` | CRUD for env vars in registry |
-| `windows_notifier.py` | `SendMessageTimeout(HWND_BROADCAST, WM_SETTINGCHANGE, ...)` |
-
-**Key implementation details:**
-- Opens keys with `KEY_READ | KEY_WRITE | KEY_WOW64_64KEY`
-- Expands `%VAR%` references on read
-- Normalizes paths: `rstrip("\\/")`, case-insensitive compare
-- Broadcasts `WM_SETTINGCHANGE` with `SMTO_ABORTIFHUNG` timeout
-
-### Filesystem Adapter (`adapters/filesystem/`)
-
-| File | Purpose |
-|------|---------|
-| `json_backup_repository.py` | JSON v2 backup with SHA-256 checksum validation |
-
-**Backup format v2:**
-```json
-{
-  "version": 2,
-  "scope": "user",
-  "created_at": "2026-12-12T23:00:00Z",
-  "paths": ["C:\\Windows", "C:\\Tools"],
-  "checksum": "sha256:abc123..."
-}
-```
-
-### CLI Adapter (`adapters/cli/`)
-
-| File | Purpose |
-|------|---------|
-| `formatters.py` | Rich tables, panels, banners, progress |
-| `prompts.py` | Interactive confirmations, menus |
+- **Domain** never knows about adapters
+- **Adapters** implement **Ports** defined by Domain
+- **Application** orchestrates Use Cases using Domain Services + Ports
 
 ---
 
 ## Data Flow Examples
 
-### Add PATH Entry
+### Add PATH Entry (Current v1.x)
 
 ```
 User: pathmanager add "C:\Tools"
          │
          ▼
-CLI Adapter (cli.py)
-  - Parse args
-  - Create PathManager
+cli.py (parse args, dispatch)
          │
          ▼
-Application Service (path_manager.add_path)
-  - Call PathService.add_path(Path, scope)
+path_manager.add_path(path, scope)
+         │
+         ├─► Validate path
+         ├─► Read current PATH (winreg)
+         ├─► Check duplicate (case-insensitive)
+         ├─► Append if new
+         ├─► Write updated PATH (winreg)
+         ├─► Record history (JSON)
+         └─► Notify OS (ctypes: WM_SETTINGCHANGE)
          │
          ▼
-Domain Service (PathService)
-  - Validate path
-  - Read current PATH (via PathRepository port)
-  - Check duplicate (case-insensitive)
-  - Append if new
-  - Write updated PATH (via PathRepository port)
-  - Record history (via HistoryService)
-  - Notify OS (via Notifier port)
-         │
-         ▼
-Registry Adapter
-  - Open HKCU/HKLM key
-  - Write REG_EXPAND_SZ value
-  - Broadcast WM_SETTINGCHANGE
-         │
-         ▼
-Return Result → CLI formats output
+ui.py formats output → Terminal
 ```
 
-### Doctor Diagnostics
+### Doctor Diagnostics (Current v1.x)
 
 ```
 User: pathmanager doctor
          │
          ▼
-DiagnosticService.doctor(scope)
+path_manager.doctor(scope)
          │
          ▼
 For each of 8 checks:
-  - Read PATH (PathRepository)
+  - Read PATH (winreg)
   - Analyze
-  - Return DoctorResult
+  - Return result
          │
          ▼
-Aggregate → Summary (OK/WARN/ERROR counts)
+Aggregate → Summary (OK/WARN/ERROR)
          │
          ▼
-CLI formats Rich table + panels
+ui.py formats Rich table + panels → Terminal
 ```
 
 ---
 
-## Testing Strategy
+## Testing Strategy (Current)
 
 | Layer | Approach | Tools |
 |-------|----------|-------|
-| Domain Services | Unit tests, 100% coverage | `pytest`, `unittest.mock` |
-| Adapters | Integration tests with mocked registry | `pytest`, `unittest.mock` |
-| Application | Contract tests via Ports | `pytest` |
+| Core Logic (`path_manager.py`) | Unit tests, 99% coverage | `pytest`, `unittest.mock` |
+| Registry Access | Mocked registry (no real Windows calls) | `unittest.mock.patch` |
 | CLI | End-to-end with mocked adapters | `pytest` |
 
 **Key rule**: No real Windows registry access in tests. All registry calls mocked.
 
 ---
 
-## Future Evolution
+## Future Evolution (v2.0)
 
-The hexagonal structure enables:
+The hexagonal structure will enable:
 
 1. **New adapters**: Linux/macOS support via filesystem adapters
 2. **New ports**: Cloud backup (S3, Azure Blob) via `BackupRepository`
 3. **New notifiers**: Webhook, email via `Notifier` port
 4. **GUI/TUI**: Separate presentation adapter using same application service
-5. **Python API**: Direct `PathManager` class usage (already available)
+5. **Python API**: Direct `PathManager` class usage (already available in v1.x)

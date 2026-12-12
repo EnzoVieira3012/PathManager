@@ -2,14 +2,14 @@
 
 # PathManager
 
-**Windows Environment Variable Manager** — Manage Windows PATH and environment variables with confidence.
-
 [![PyPI version](https://img.shields.io/pypi/v/pathmanager?style=flat-square&color=0078D4)](https://pypi.org/project/pathmanager/)
 [![Python versions](https://img.shields.io/pypi/pyversions/pathmanager?style=flat-square&color=0078D4)](https://pypi.org/project/pathmanager/)
 [![License](https://img.shields.io/github/license/EnzoVieira3012/PathManager?style=flat-square&color=0078D4)](LICENSE)
 [![Tests](https://img.shields.io/github/actions/workflow/status/EnzoVieira3012/PathManager/test.yml?branch=main&style=flat-square&color=0078D4)](https://github.com/EnzoVieira3012/PathManager/actions)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4?style=flat-square&logo=windows)](https://www.microsoft.com/windows)
 [![Code style](https://img.shields.io/badge/code%20style-black-000000?style=flat-square)](https://github.com/psf/black)
+
+**Windows Environment Variable Manager** — Manage Windows PATH and environment variables with confidence.
 
 **Your environment. Under control.**
 
@@ -28,7 +28,7 @@ A powerful command-line tool for managing Windows environment variables, validat
 Launch a menu-driven interface — no commands to memorize.
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────┐
+╭──────────────────────────────────────────────────────────────────────────────╮
 │                                                                              │
 │  PathManager                                                                 │
 │  Windows Environment Manager                                                 │
@@ -44,18 +44,42 @@ Launch a menu-driven interface — no commands to memorize.
 │  3. Add directory to PATH        7. Manage profiles                          │
 │  4. Remove directory from PATH   8. Exit                                     │
 │                                                                              │
-└──────────────────────────────────────────────────────────────────────────────┘
+└──────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ### Rich CLI Output
 
-When `rich` is installed (`pip install "pathmanager[ui]"`):
+When `rich` is installed (`pip install "pathmanager[ui]"`) you get beautiful terminal output:
 
-| Command | Output |
-|---------|--------|
-| `pathmanager list` | ![list](https://via.placeholder.com/600x200/1e1e1e/00ff00?text=Rich+Table+with+VALID%2FMISSING+status) |
-| `pathmanager doctor` | ![doctor](https://via.placeholder.com/600x300/1e1e1e/ffff00?text=Rich+Panel+with+health+checks+summary) |
-| `pathmanager add` | ![add](https://via.placeholder.com/600x150/1e1e1e/00ff00?text=Success+panel+with+operation+details) |
+**`pathmanager list`**
+```
+┌──────┬──────────────────────────────┬────────┬────────────┐
+│  #   │ Path                         │ Exists │ Scope      │
+├──────┼──────────────────────────────┼────────┼────────────┤
+│  1   │ C:\Windows                   │ ✓      │ System     │
+│  2   │ C:\Windows\System32          │ ✓      │ System     │
+│  3   │ C:\Python311                 │ ✓      │ User       │
+│  4   │ C:\Tools                     │ ✓      │ User       │
+│  5   │ C:\Old\Path                  │ ✗      │ User       │
+└──────┴──────────────────────────────┴────────┴────────────┘
+Total: 5 entries  |  Valid: 4  |  Invalid: 1  |  Duplicates: 0
+```
+
+**`pathmanager doctor`**
+```
+✓  PATH length: 1,247 / 8,191 chars (15%)
+✗  Missing directories: 1 (C:\Old\Path)
+⚠  Duplicates found: 0
+✓  Empty entries: 0
+✓  Trailing semicolon: No
+✓  Relative paths: 0
+✓  Unresolved variables: 0
+✓  Long entries (>260 chars): 0
+
+Summary: 7 OK  |  1 WARN  |  0 ERROR
+```
+
+> **Note**: Run `pathmanager doctor` to see the actual live output in your terminal.
 
 ---
 
@@ -177,14 +201,14 @@ pathmanager --interactive
 ### History & Undo
 
 | Command | Description | Example |
-|---------|-------------|---------|
+|--------|-------------|---------|
 | `undo [--scope]` | Restore last PATH state from history | `pathmanager undo` |
 | `history [--limit N] [--scope]` | Show modification history | `pathmanager history --limit 10` |
 
 ### Profiles
 
 | Command | Description | Example |
-|---------|-------------|---------|
+|--------|-------------|---------|
 | `profile save <name> [--scope]` | Save current PATH as profile | `pathmanager profile save dev` |
 | `profile load <name> [--scope]` | Load profile into PATH | `pathmanager profile load dev` |
 | `profile list` | List saved profiles | `pathmanager profile list` |
@@ -258,48 +282,67 @@ pathmanager --json doctor
 
 ## Architecture
 
-PathManager follows **Hexagonal Architecture (Ports & Adapters)**:
+PathManager currently uses a **modular monolithic architecture** with clear separation of concerns. A full **Hexagonal Architecture (Ports & Adapters)** migration is planned for v2.0.
 
-```mermaid
-graph TB
-    CLI[CLI Adapter<br/>cli.py] --> APP[Application Service<br/>path_manager.py]
-    APP --> DS[Domain Services<br/>Business Logic]
-    APP --> PR[Domain Ports<br/>Interfaces]
-    PR -.->|implements| REG[Registry Adapter<br/>Windows Registry]
-    PR -.->|implements| FS[Filesystem Adapter<br/>JSON Backup]
-    
-    style CLI fill:#e3f2fd
-    style APP fill:#fff3e0
-    style DS fill:#e8eaf6
-    style PR fill:#f3e5f5
-    style REG fill:#e0f2f1
-    style FS fill:#e0f2f1
-```
-
-**Dependency Rule:** Domain → Ports ← Adapters (inversion of control)
-
-### Structure
+### Current Structure
 
 ```
 pathmanager/
-├── cli.py                 # CLI Adapter (entry point)
-├── path_manager.py        # Application Service
-│
-├── domain/                # CORE - Zero external deps
-│   ├── models.py
-│   ├── ports/             # Interfaces
-│   └── services/          # Business logic
-│
-├── adapters/              # Concrete implementations
-│   ├── registry/          # Windows Registry
-│   ├── filesystem/        # JSON backup
-│   └── cli/               # Formatters, prompts
-│
-├── application/           # Use Cases
-│   └── use_cases/
-│
-└── utils/                 # Shared utilities
+├── __init__.py          # Version, exports
+├── cli.py               # CLI Adapter - argument parsing, command routing
+├── path_manager.py      # Core Logic - all PATH/env operations, registry access
+└── ui.py                # Presentation - Rich formatting, tables, panels, prompts
 ```
+
+### Responsibilities
+
+| Module | Responsibility |
+|--------|----------------|
+| `cli.py` | Entry point, argparse, command dispatch, I/O handling |
+| `path_manager.py` | Registry read/write, PATH operations, env var CRUD, backup/restore, history, profiles, doctor |
+| `ui.py` | Rich-based visual output, tables, panels, banners, prompts, color/TTY detection |
+
+### Planned v2.0 Hexagonal Structure
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    ADAPTERS (Outer Layer)                       │
+│  ┌──────────────┐  ┌──────────────────┐  ┌──────────────────┐  │
+│  │ cli.py       │  │ Registry Adapter │  │ Filesystem Adpt. │  │
+│  │ CLI Adapter  │  │ Windows Registry │  │ JSON Backup      │  │
+│  └──────┬───────┘  └────────┬─────────┘  └────────┬─────────┘  │
+└─────────┼───────────────────┼────────────────────┼──────────────┘
+          │                   │                    │
+          ▼                   │                    │
+┌─────────────────────────────────────────────────────────────────┐
+│                    APPLICATION LAYER                            │
+│  ┌──────────────────────────────────────────────────────────┐   │
+│  │ path_manager.py  →  Application Service                  │   │
+│  └────────────────────────────┬─────────────────────────────┘   │
+└───────────────────────────────┼──────────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                      DOMAIN LAYER (Core)                        │
+│  ┌──────────────────────┐  ┌────────────────────────────────┐  │
+│  │ Domain Services      │  │ Domain Ports (Interfaces)      │  │
+│  │ Business Logic       │◄──►│ • PathRepository             │  │
+│  │                      │      │ • EnvRepository            │  │
+│  └──────────────────────┘      │ • BackupRepository         │  │
+│                                │ • Notifier                 │  │
+│                                └─────────────┬──────────────┘  │
+└─────────────────────────────────────────────┼──────────────────┘
+                                              │
+                    ┌─────────────────────────┼─────────────────────────┐
+                    ▼                         ▼                         ▼
+           ┌───────────────┐          ┌───────────────┐          ┌───────────────┐
+           │ Registry      │          │ Filesystem    │          │ Notifier      │
+           │ Adapter       │          │ Adapter       │          │ WM_SETTINGCHG │
+           │ (implements)  │          │ (implements)  │          │ (implements)  │
+           └───────────────┘          └───────────────┘          └───────────────┘
+```
+
+**Dependency Rule (v2.0):** Domain → Ports ← Adapters (inversion of control)
 
 ---
 
@@ -309,6 +352,7 @@ PathManager can be used as a library:
 
 ```python
 from pathmanager import PathManager
+from pathlib import Path
 
 pm = PathManager()
 
