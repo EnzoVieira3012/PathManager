@@ -19,7 +19,25 @@ def create_parser() -> argparse.ArgumentParser:
         description="Manage Windows PATH environment variables",
     )
     parser.add_argument(
-        "--version", action="version", version="%(prog)s 0.1.0"
+        "--version", action="version", version="%(prog)s 1.0.0"
+    )
+
+    # Global color/JSON flags
+    parser.add_argument(
+        "--color",
+        choices=["auto", "always", "never"],
+        default="auto",
+        help="Color output mode (default: auto)"
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Output JSON to stdout (clean, no styling)"
+    )
+    parser.add_argument(
+        "--no-banner",
+        action="store_true",
+        help="Suppress banner on startup"
     )
 
     # Global color/JSON flags

@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Phase 5.4 PyPI Publish**: Trusted publishing via OIDC, automated release workflow, GitHub Releases
+
+## [1.0.0] - 2026-12-13
+
+### Added
 - `contains` command - Check if directory exists in PATH (Phase 1.1)
 - `check` command - Validate PATH entries against filesystem (Phase 1.2)
 - `duplicates` command - Find duplicate PATH entries case-insensitive (Phase 1.3)
@@ -39,6 +44,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--no-banner` flag to suppress startup banner
 - Optional `rich` dependency via `pip install "pathmanager[ui]"`
 - 32 new UI tests covering color detection, TTY, JSON output, banner suppression
+
+### Changed
+- Comprehensive README.md with full command reference and testing guide
+- Added `/documentation` skill for automated doc updates
+- Added AGENTS.md with development rules and hexagonal architecture
+
+### Fixed
+- Trailing slash normalization in path comparisons
+- Case-insensitive path matching for Windows
 
 ### Changed
 - Comprehensive README.md with full command reference and testing guide
