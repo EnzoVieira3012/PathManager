@@ -1657,6 +1657,26 @@ python -m pytest tests/ --collect-only -q
 ### Test 127: No Real Registry Access Verified
 All 163 tests use `unittest.mock.patch` to mock `winreg` module. Verified by:
 - No test modifies actual HKCU/HKLM
+
+---
+
+### Test 128: Stress Test - Random order with pytest-random-order
+```bash
+python -m pytest tests/ --tb=short --random-order
+```
+**Output:** 163 passed, 5 warnings (0.65s)
+**Status:** ✅ PASS - No order-dependent test failures
+
+---
+
+### Test 129: GitHub Actions Workflow Fixed
+Removed `test-linux-compat` job - Windows-specific tests now run only on `windows-latest`
+Python 3.8-3.12 matrix. Linux runner cannot execute winreg/ctypes.windll tests.
+
+---
+
+### Test 130: CI Trigger - Pushed to feature/phase5-ci-cd branch
+Workflow will run on windows-latest with full Python matrix.
 - Safe for CI/CD pipelines on any OS
 - Linux CI runs subset with `-k "not admin and not system"`
 **Status:** ✅ PASS - Zero real Windows registry modifications in tests

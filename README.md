@@ -425,9 +425,19 @@ python -m pytest tests/ -v
 
 # With coverage
 python -m pytest tests/ --cov=pathmanager --cov-report=term-missing
+
+# Stress test (random order)
+python -m pytest tests/ --random-order
 ```
 
-**Current:** 163 tests passing, 99% core coverage
+**Current:** 163 tests passing, 75% core coverage, 58% total coverage
+
+### CI/CD
+
+GitHub Actions workflow (`.github/workflows/test.yml`):
+- **Platform**: `windows-latest` (tests require winreg/ctypes.windll)
+- **Matrix**: Python 3.8, 3.9, 3.10, 3.11, 3.12
+- **Checks**: Tests + coverage (min 55%) + flake8 lint
 
 ### Coding Standards
 
