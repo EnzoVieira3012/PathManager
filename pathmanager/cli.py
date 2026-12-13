@@ -41,24 +41,6 @@ def create_parser() -> argparse.ArgumentParser:
         help="Suppress banner on startup"
     )
 
-    # Global color/JSON flags
-    parser.add_argument(
-        "--color",
-        choices=["auto", "always", "never"],
-        default="auto",
-        help="Color output mode (default: auto)"
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Output JSON to stdout (clean, no styling)"
-    )
-    parser.add_argument(
-        "--no-banner",
-        action="store_true",
-        help="Suppress banner on startup"
-    )
-
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     # list command
