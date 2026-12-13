@@ -47,7 +47,7 @@ jobs:
           echo "exe-sha256=$sha256" >> $env:GITHUB_OUTPUT
           echo "EXE: $exe"
           echo "SHA256: $sha256"
-          ls -la dist/
+          Get-ChildItem dist/
 
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
