@@ -93,6 +93,7 @@ Summary: 7 OK  |  1 WARN  |  0 ERROR
 | **Profiles** | Named configurations: save, load, list, delete |
 | **Diagnostics** | `doctor` — 8 health checks per scope |
 | **Project Environments** | Project configs, trust model, shell hooks, snapshots, env snapshots |
+| **Advanced Windows** | App Paths, Known Folders, doctor --fix auto-repair |
 | **Interactive Mode** | Menu-driven TUI for non-technical users |
 | **Automation** | `--json` output, `--yes` flags, exit codes |
 
@@ -220,6 +221,26 @@ pathmanager --interactive
 | Command | Description | Example |
 |---------|-------------|---------|
 | `doctor [--scope] [--max-length N]` | Run 8 health checks per scope | `pathmanager doctor --max-length 4096` |
+| `doctor --fix [--scope] [--max-length N]` | Auto-repair fixable PATH issues | `pathmanager doctor --fix` |
+
+**Doctor Checks:**
+
+| Check | Description | Severity |
+|-------|-------------|----------|
+| `path_length` | Total PATH length vs threshold | ERROR > max, WARN > 80% |
+| `missing_directories` | Directories that don't exist | WARN |
+| `duplicates` | Case-insensitive duplicate entries | WARN |
+| `empty_entries` | Empty PATH entries | WARN |
+| `trailing_semicolon` | PATH ends with semicolon | WARN |
+| `relative_paths` | Non-absolute PATH entries | WARN |
+| `unexpanded_variables` | Unresolved `%VAR%` references | WARN |
+| `long_entries` | Individual entries > 260 chars | WARN |
+
+**Doctor Fixes (with `--fix`):**
+1. Remove empty PATH entries
+2. Remove duplicate entries (case-insensitive, keeps first)
+3. Remove missing directories
+4. Remove trailing semicolon
 
 **Doctor Checks:**
 
@@ -296,6 +317,19 @@ The hook detects `pathmanager.toml` in the current or parent directories and aut
 |---------|-------------|---------|
 | `env load [file] [--scope] [--override]` | Load variables from `.env` file | `pathmanager env load .env --override` |
 | `env temp <name> <value>` | Set temporary variable (current session) | `pathmanager env temp MY_VAR value` |
+
+### Advanced Windows Features
+
+| Command | Description | Example |
+|---------|-------------|---------|
+| `app-paths list [--scope]` | List App Paths (per-app PATH overrides) | `pathmanager app-paths list --scope user` |
+| `app-paths add <name> <path> [--scope]` | Add App Path for an application | `pathmanager app-paths add myapp.exe "C:\Tools\myapp.exe"` |
+| `app-paths delete <name> [--scope]` | Delete an App Path | `pathmanager app-paths delete myapp.exe` |
+| `known-folders [--scope]` | List Windows Known Folders | `pathmanager known-folders --scope all` |
+
+**App Paths** allow per-application PATH overrides via `HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths` (user) or `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths` (system). Windows uses these when launching executables by name without full path.
+
+**Known Folders** are Windows standard folders (Desktop, Documents, Downloads, AppData, ProgramFiles, etc.) retrieved via `SHGetKnownFolderPath` API.
 
 ---
 

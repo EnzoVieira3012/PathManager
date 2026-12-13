@@ -3,6 +3,7 @@
 import argparse
 import sys
 import json
+import winreg
 from pathlib import Path
 
 from .path_manager import PathManager, PathManagerError, AdminRequiredError
@@ -194,6 +195,39 @@ def create_parser() -> argparse.ArgumentParser:
     doctor_parser.add_argument(
         "--max-length", type=int, default=2048,
         help="Maximum PATH length warning threshold (default: 2048)"
+    )
+    doctor_parser.add_argument(
+        "--fix", action="store_true",
+        help="Automatically fix issues where possible (remove missing dirs, duplicates, empty entries, trailing semicolon)"
+    )
+
+    # app-paths command
+    app_paths_parser = subparsers.add_parser("app-paths", help="Manage App Paths (per-application PATH overrides)")
+    app_paths_subparsers = app_paths_parser.add_subparsers(dest="app_paths_command", required=True)
+    app_paths_list_parser = app_paths_subparsers.add_parser("list", help="List all App Paths")
+    app_paths_list_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="Scope (default: user)"
+    )
+    app_paths_add_parser = app_paths_subparsers.add_parser("add", help="Add App Path")
+    app_paths_add_parser.add_argument("name", help="Application name (e.g., myapp.exe)")
+    app_paths_add_parser.add_argument("path", help="Path to executable")
+    app_paths_add_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="Scope (default: user)"
+    )
+    app_paths_del_parser = app_paths_subparsers.add_parser("delete", help="Delete App Path")
+    app_paths_del_parser.add_argument("name", help="Application name")
+    app_paths_del_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="Scope (default: user)"
+    )
+
+    # known-folders command
+    kf_parser = subparsers.add_parser("known-folders", help="List Windows Known Folders")
+    kf_parser.add_argument(
+        "--scope", choices=["user", "system", "all"], default="all",
+        help="Scope to show (default: all)"
     )
 
     # env command group
@@ -730,12 +764,79 @@ def main() -> int:
                 return 1
 
         elif args.command == "doctor":
+            if args.fix:
+                return pm.doctor_fix(args.scope, args.max_length, args.json)
             if args.json:
                 return pm.doctor(args.scope, args.max_length, args.json)
             else:
                 results = pm.doctor(args.scope, args.max_length, True)
                 ui.print_doctor_report(results)
                 return 0
+
+        elif args.command == "app-paths":
+            if args.app_paths_command == "list":
+                app_paths = pm.get_app_paths(args.scope if hasattr(args, 'scope') else "user")
+                if args.json:
+                    print_json_result(ui, {"app_paths": app_paths})
+                else:
+                    if not app_paths:
+                        ui.print_info(f"No App Paths in {args.scope} scope")
+                    else:
+                        for name, path in sorted(app_paths.items()):
+                            ui.print_info(f"  {name} -> {path}")
+                return 0
+
+            elif args.app_paths_command == "add":
+                if not pm.is_admin() and args.scope == "system":
+                    ui.print_error("System scope requires administrator privileges")
+                    return 1
+                try:
+                    if args.scope == "user":
+                        key_path = r"Software\Microsoft\Windows\CurrentVersion\App Paths"
+                        hkey = winreg.HKEY_CURRENT_USER
+                    else:
+                        key_path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"
+                        hkey = winreg.HKEY_LOCAL_MACHINE
+
+                    with winreg.CreateKey(hkey, key_path) as key:
+                        with winreg.CreateKey(key, args.name) as subkey:
+                            winreg.SetValueEx(subkey, "", 0, winreg.REG_SZ, args.path)
+                    ui.print_success(f"Added App Path: {args.name} -> {args.path}")
+                    return 0
+                except Exception as e:
+                    ui.print_error(f"Failed to add App Path: {e}")
+                    return 1
+
+            elif args.app_paths_command == "delete":
+                if not pm.is_admin() and args.scope == "system":
+                    ui.print_error("System scope requires administrator privileges")
+                    return 1
+                try:
+                    if args.scope == "user":
+                        key_path = r"Software\Microsoft\Windows\CurrentVersion\App Paths"
+                        hkey = winreg.HKEY_CURRENT_USER
+                    else:
+                        key_path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"
+                        hkey = winreg.HKEY_LOCAL_MACHINE
+
+                    winreg.DeleteKey(hkey, f"{key_path}\\{args.name}")
+                    ui.print_success(f"Deleted App Path: {args.name}")
+                    return 0
+                except FileNotFoundError:
+                    ui.print_error(f"App Path not found: {args.name}")
+                    return 1
+                except Exception as e:
+                    ui.print_error(f"Failed to delete App Path: {e}")
+                    return 1
+
+        elif args.command == "known-folders":
+            kf = pm.get_known_folders()
+            if args.json:
+                print_json_result(ui, {"known_folders": kf})
+            else:
+                for name, path in sorted(kf.items()):
+                    ui.print_info(f"  {name}: {path}")
+            return 0
 
         elif args.command == "contains":
             paths = pm._read_path(args.scope)

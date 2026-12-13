@@ -4,6 +4,8 @@ import os
 import sys
 import json
 import hashlib
+import winreg
+import ctypes
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
@@ -731,6 +733,176 @@ class PathManager:
         # Human-readable output
         self._print_doctor_results(results)
         return 0
+
+    def doctor_fix(self, scope: str = "both", max_length: int = 2048, json_output: bool = False) -> Union[int, Dict]:
+        """Run diagnostics and automatically fix fixable issues."""
+        scopes_to_fix = ["user", "system"] if scope == "both" else [scope]
+        total_fixed = 0
+        results = {}
+
+        for s in scopes_to_fix:
+            if not self.is_admin() and s == "system":
+                msg = f"Skipping {s} scope: requires administrator privileges"
+                if json_output:
+                    results[s] = {"skipped": True, "reason": msg}
+                else:
+                    print(msg)
+                continue
+
+            paths = self._read_path(s)
+            original_count = len(paths)
+            fixed = 0
+            fixes_applied = []
+
+            # Fix 1: Remove empty entries
+            paths = [p for p in paths if p.strip()]
+            if len(paths) < original_count:
+                fixed += original_count - len(paths)
+                fixes_applied.append(f"Removed {original_count - len(paths)} empty entries")
+                original_count = len(paths)
+
+            # Fix 2: Remove duplicates (keep first occurrence)
+            seen = set()
+            deduped = []
+            for p in paths:
+                lower = p.lower()
+                if lower not in seen:
+                    seen.add(lower)
+                    deduped.append(p)
+            if len(deduped) < original_count:
+                fixed += original_count - len(deduped)
+                fixes_applied.append(f"Removed {original_count - len(deduped)} duplicate entries")
+                paths = deduped
+                original_count = len(paths)
+
+            # Fix 3: Remove missing directories
+            existing = [p for p in paths if Path(p).exists()]
+            if len(existing) < original_count:
+                fixed += original_count - len(existing)
+                fixes_applied.append(f"Removed {original_count - len(existing)} missing directories")
+                paths = existing
+
+            # Fix 4: Remove trailing semicolon (already handled by empty entry removal)
+            path_str = ";".join(paths)
+            if path_str.endswith(";"):
+                paths = [p for p in paths if p]
+                path_str = ";".join(paths)
+                fixed += 1
+                fixes_applied.append("Removed trailing semicolon")
+
+            if fixed > 0:
+                self._write_path(s, paths)
+                if json_output:
+                    results[s] = {"fixed": fixed, "fixes": fixes_applied, "remaining_entries": len(paths)}
+                else:
+                    print(f"Fixed {fixed} issue(s) in {s} scope")
+                total_fixed += fixed
+            else:
+                if json_output:
+                    results[s] = {"fixed": 0, "fixes": [], "remaining_entries": len(paths)}
+                else:
+                    print(f"No fixable issues in {s} scope")
+
+        if json_output:
+            results["total_fixed"] = total_fixed
+            return results
+        else:
+            print(f"Total fixed: {total_fixed}")
+            return 0
+
+    def get_app_paths(self, scope: str = "user") -> Dict[str, str]:
+        """Get App Paths from registry (per-application path overrides)."""
+        if scope == "user":
+            key_path = r"Software\Microsoft\Windows\CurrentVersion\App Paths"
+            hkey = winreg.HKEY_CURRENT_USER
+        else:
+            key_path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"
+            hkey = winreg.HKEY_LOCAL_MACHINE
+
+        app_paths = {}
+        try:
+            with winreg.OpenKey(hkey, key_path, 0, winreg.KEY_READ) as key:
+                i = 0
+                while True:
+                    try:
+                        subkey_name = winreg.EnumKey(key, i)
+                        with winreg.OpenKey(key, subkey_name, 0, winreg.KEY_READ) as subkey:
+                            path_val = winreg.QueryValueEx(subkey, "")[0]
+                            if path_val:
+                                app_paths[subkey_name] = path_val
+                    except OSError:
+                        break
+                    i += 1
+        except OSError:
+            pass
+        return app_paths
+
+    def get_known_folders(self) -> Dict[str, str]:
+        """Get Windows Known Folders via SHGetKnownFolderPath."""
+        known_folders = {}
+
+        # Common Known Folder GUIDs
+        folder_guids = {
+            "Desktop": "{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}",
+            "Documents": "{FDD39AD0-238F-46AF-ADB4-6C85480369C7}",
+            "Downloads": "{374DE290-123F-4565-9164-39C4925E467B}",
+            "Music": "{4BD8D571-6D19-48D3-BE97-422220080E43}",
+            "Pictures": "{33E28130-4E1E-4676-835A-98395C3BC3BB}",
+            "Videos": "{18989B1D-99B5-455B-841C-AB7C74E4DDFC}",
+            "AppData": "{FDD39AD0-238F-46AF-ADB4-6C85480369C7}",
+            "LocalAppData": "{F1B32785-6FBA-4FCF-9D55-7B8E7F157091}",
+            "ProgramFiles": "{905e63b6-c1bf-494e-b29c-65b732d3d21a}",
+            "ProgramFilesX86": "{7C5A4049-BFAE-429D-8FD9-06E1DB5B2F22}",
+            "System": "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}",
+            "Windows": "{F38BF404-1D43-42F2-9305-67DE0B28FC23}",
+            "ProgramData": "{62AB5D82-FDC1-4DC3-A9DD-070D1D495D97}",
+            "Public": "{DFDF76A2-C82A-4D63-906A-5644AC457385}",
+            "UserProfile": "{59031A47-3F72-44A7-89C5-5595FE6B30EE}",
+        }
+
+        # Use SHGetKnownFolderPath via ctypes
+        try:
+            from ctypes import windll, byref, create_unicode_buffer
+            from ctypes.wintypes import GUID, HRESULT
+
+            SHGetKnownFolderPath = windll.shell32.SHGetKnownFolderPath
+            SHGetKnownFolderPath.argtypes = [GUID, ctypes.c_ulong, ctypes.c_void_p, ctypes.POINTER(ctypes.c_wchar_p)]
+            SHGetKnownFolderPath.restype = HRESULT
+
+            def guid_from_string(guid_str: str) -> GUID:
+                g = GUID()
+                windll.ole32.CLSIDFromString(guid_str, byref(g))
+                return g
+
+            for name, guid_str in folder_guids.items():
+                try:
+                    guid = guid_from_string(guid_str)
+                    path_ptr = ctypes.c_wchar_p()
+                    hr = SHGetKnownFolderPath(guid, 0, None, byref(path_ptr))
+                    if hr == 0 and path_ptr.value:
+                        known_folders[name] = path_ptr.value
+                        windll.ole32.CoTaskMemFree(path_ptr)
+                except Exception:
+                    pass
+        except Exception:
+            # Fallback to environment variables
+            fallback = {
+                "Desktop": os.environ.get("USERPROFILE", "") + r"\Desktop",
+                "Documents": os.environ.get("USERPROFILE", "") + r"\Documents",
+                "Downloads": os.environ.get("USERPROFILE", "") + r"\Downloads",
+                "AppData": os.environ.get("APPDATA", ""),
+                "LocalAppData": os.environ.get("LOCALAPPDATA", ""),
+                "ProgramFiles": os.environ.get("ProgramFiles", ""),
+                "ProgramFilesX86": os.environ.get("ProgramFiles(x86)", ""),
+                "System": os.environ.get("SystemRoot", "") + r"\System32",
+                "Windows": os.environ.get("SystemRoot", ""),
+                "ProgramData": os.environ.get("ProgramData", ""),
+                "Public": os.environ.get("PUBLIC", ""),
+                "UserProfile": os.environ.get("USERPROFILE", ""),
+            }
+            known_folders.update({k: v for k, v in fallback.items() if v})
+
+        return known_folders
 
     def _print_doctor_results(self, results: dict) -> None:
         """Print doctor results in formatted table."""
