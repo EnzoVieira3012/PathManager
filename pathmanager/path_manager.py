@@ -1541,7 +1541,7 @@ class PathManager:
         print(f"Summary: {len(added)} added, {len(removed)} removed, {len(common)} unchanged")
         return 1 if (added or removed) else 0
 
-    def export_config(self, output_path: Path | str, scope: str = "both", format: str = "json", ui=None, json_output: bool = False) -> int:
+    def export_config(self, output_path: Union[Path, str], scope: str = "both", format: str = "json", ui=None, json_output: bool = False) -> int:
         output_path = Path(output_path)
         """Export full configuration (PATH, env vars, profiles, App Paths) to file."""
         config = {"version": "1.0", "scope": scope, "exported_at": datetime.now().isoformat()}
