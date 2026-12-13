@@ -94,6 +94,7 @@ Summary: 7 OK  |  1 WARN  |  0 ERROR
 | **Diagnostics** | `doctor` — 8 health checks per scope |
 | **Project Environments** | Project configs, trust model, shell hooks, snapshots, env snapshots |
 | **Advanced Windows** | App Paths, Known Folders, doctor --fix auto-repair |
+| **Distribution** | Standalone EXE, shell completions (bash/zsh/fish/PowerShell), winget/Scoop, code signing |
 | **Interactive Mode** | Menu-driven TUI for non-technical users |
 | **Automation** | `--json` output, `--yes` flags, exit codes |
 
@@ -331,7 +332,27 @@ The hook detects `pathmanager.toml` in the current or parent directories and aut
 
 **Known Folders** are Windows standard folders (Desktop, Documents, Downloads, AppData, ProgramFiles, etc.) retrieved via `SHGetKnownFolderPath` API.
 
+### Distribution
+
+| Command | Description | Example |
+|---------|-------------|---------|
+| `completions bash` | Generate bash completion script | `pathmanager completions bash > pathmanager.bash` |
+| `completions zsh` | Generate zsh completion script | `pathmanager completions zsh > _pathmanager` |
+| `completions powershell` | Generate PowerShell completion script | `pathmanager completions powershell > pathmanager.ps1` |
+| `completions fish` | Generate fish completion script | `pathmanager completions fish > pathmanager.fish` |
+
+**Standalone EXE:** Build with `python build_exe.py` (requires `pyinstaller` via `pip install "pathmanager[build]"`). Produces ~32 MB single-file executable.
+
+**Shell Completions:** Generated scripts support tab completion for all commands, subcommands, and flags.
+
+**Package Managers:**
+- **winget:** `winget install EnzoVieira3012.PathManager` (manifest in `packaging/winget/`)
+- **Scoop:** `scoop install pathmanager` (manifest in `packaging/scoop/`)
+
+**Code Signing:** SignTool wrapper in `packaging/signtool.ps1` supports timestamping and SHA-256 certificates.
+
 ---
+
 
 ## Exit Codes
 
