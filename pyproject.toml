@@ -37,6 +37,9 @@ dev = [
 ui = [
     "rich>=13.0",
 ]
+build = [
+    "pyinstaller>=6.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["."]

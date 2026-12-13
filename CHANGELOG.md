@@ -18,6 +18,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - 13 new tests for app-paths, known-folders, and doctor --fix
   - Admin detection enforced for system scope app-paths operations
 
+- **Phase 6.2 Standalone EXE, Shell Completions, winget/Scoop, Code Signing**:
+  - Standalone EXE build via PyInstaller (`python build_exe.py`, `pip install "pathmanager[build]"`)
+  - `pathmanager/__main__.py` module entry point for PyInstaller compatibility
+  - `pathmanager.spec` - PyInstaller spec with rich, click, winreg, ctypes hidden imports
+  - Shell completions: `completions {bash,zsh,powershell,fish}` subcommand
+  - Completion scripts in `completions/` directory (bash, zsh, PowerShell, fish)
+  - winget manifest (`packaging/winget/EnzoVieira3012.PathManager.yaml`)
+  - Scoop manifest (`packaging/scoop/pathmanager.json`)
+  - Code signing infrastructure (`packaging/signtool.ps1`) with timestamp server support
+  - Release workflow (`.github/workflows/release.yml`): build EXE, sign, GitHub release, auto-update winget/Scoop manifests with SHA256
+  - Build extra in pyproject.toml (`pip install "pathmanager[build]"`)
+
 ## [1.0.0] - 2026-12-13
 
 ### Added

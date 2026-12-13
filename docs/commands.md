@@ -615,3 +615,88 @@ Launches menu-driven TUI. Also available by double-clicking `pathmanager.bat`.
 6. Show history
 7. Manage profiles
 8. Exit
+
+---
+
+## Shell Completions
+
+Generate shell completion scripts for tab completion.
+
+```bash
+pathmanager completions bash|zsh|powershell|fish
+```
+
+**Examples:**
+```bash
+# Bash
+pathmanager completions bash > ~/.local/share/bash-completion/completions/pathmanager
+
+# Zsh
+pathmanager completions zsh > ~/.zsh/completions/_pathmanager
+
+# PowerShell
+pathmanager completions powershell > pathmanager.ps1
+# Then: . ./pathmanager.ps1
+
+# Fish
+pathmanager completions fish > ~/.config/fish/completions/pathmanager.fish
+```
+
+**Installation per shell:**
+- **bash**: Source the script in `.bashrc` or place in `/etc/bash_completion.d/`
+- **zsh**: Add to `$fpath` and run `compinit`
+- **PowerShell**: Dot-source the script or add to profile
+- **fish**: Place in `~/.config/fish/completions/`
+
+---
+
+## Standalone EXE (Distribution)
+
+Build a standalone Windows executable (~32 MB, no Python required).
+
+**Requirements:**
+```bash
+pip install "pathmanager[build]"  # Installs pyinstaller
+```
+
+**Build:**
+```bash
+python build_exe.py
+```
+
+**Output:** `dist/pathmanager.exe`
+
+**Features:**
+- Single-file executable (no dependencies)
+- Runs on clean Windows without Python
+- All CLI commands available
+- Shell completions work when EXE in PATH
+
+**Package Managers:**
+```bash
+# winget (Windows Package Manager)
+winget install EnzoVieira3012.PathManager
+
+# Scoop
+scoop install pathmanager
+```
+
+---
+
+## Code Signing
+
+SignTool wrapper for Authenticode signing with timestamping.
+
+```powershell
+.\packaging\signtool.ps1 -Path dist\pathmanager.exe -CertThumbprint <THUMBPRINT> -TimestampUrl "http://timestamp.digicert.com"
+```
+
+**Options:**
+- `-Path` - Executable to sign
+- `-CertThumbprint` - SHA-1 thumbprint of code signing certificate
+- `-TimestampUrl` - RFC 3161 timestamp server (default: DigiCert)
+- `-HashAlgorithm` - SHA-256 (default)
+- `-Description` - "PathManager" (default)
+- `-DescriptionUrl` - Project URL (default: GitHub repo)
+
+The release workflow (`.github/workflows/release.yml`) automates signing on tagged releases.

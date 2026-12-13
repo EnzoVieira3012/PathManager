@@ -1,0 +1,194 @@
+#compdef pathmanager
+# PathManager Zsh completion
+# Install: copy to ~/.zsh/completions/ or /usr/share/zsh/site-functions/
+
+_pathmanager() {
+    local -a commands
+    local -a global_opts
+    local -a list_opts
+    local -a add_opts
+    local -a doctor_opts
+    local -a env_commands
+    local -a project_commands
+    local -a app_paths_commands
+    local -a known_folders_opts
+    local -a profile_commands
+    local -a scopes
+    local -a color_opts
+
+    commands=(
+        'list:List PATH entries'
+        'add:Add directory to PATH'
+        'remove:Remove directory from PATH'
+        'backup:Backup PATH to file'
+        'restore:Restore PATH from backup'
+        'diff:Diff two PATH backups'
+        'undo:Undo last PATH operation'
+        'history:Show PATH change history'
+        'profile:Manage PATH profiles'
+        'contains:Check if path exists in PATH'
+        'check:Check PATH for issues'
+        'duplicates:Find duplicate PATH entries'
+        'sort:Sort PATH entries'
+        'clear:Clear PATH entries'
+        'doctor:Run PATH diagnostics'
+        'app-paths:Manage App Paths (per-application PATH overrides)'
+        'known-folders:List Windows Known Folders'
+        'env:Manage environment variables'
+        'project:Manage project environments'
+    )
+
+    global_opts=(
+        '--version:Show version'
+        '--help:Show help'
+        '--color:Color output mode'
+        '--json:JSON output'
+        '--no-banner:Hide banner'
+        '--interactive:Interactive mode'
+        '-i:Interactive mode (short)'
+    )
+
+    scopes=(user system both)
+    color_opts=(auto always never)
+
+    list_opts=(--scope --json --yes)
+    add_opts=(--scope --no-validate --yes)
+    doctor_opts=(--scope --max-length --fix --json)
+    known_folders_opts=(--scope --json)
+    profile_commands=(save load list delete)
+
+    env_commands=(
+        'list:List environment variables'
+        'get:Get environment variable value'
+        'set:Set environment variable'
+        'delete:Delete environment variable'
+        'rename:Rename environment variable'
+        'load:Load variables from .env file'
+        'temp:Set temporary variable'
+    )
+
+    project_commands=(
+        'init:Initialize project configuration'
+        'trust:Trust project directory'
+        'untrust:Untrust project directory'
+        'list-trusted:List trusted directories'
+        'apply:Apply project configuration'
+        'snapshot:Create environment snapshot'
+        'diff:Diff environment snapshots'
+        'hook:Manage shell hooks'
+    )
+
+    app_paths_commands=(
+        'list:List App Paths'
+        'add:Add App Path'
+        'delete:Delete App Path'
+    )
+
+    if (( CURRENT == 2 )); then
+        _describe -t commands 'pathmanager commands' commands
+        _describe -t global_opts 'global options' global_opts
+        return
+    fi
+
+    case "${words[2]}" in
+        list|remove|backup|restore|check|duplicates|sort|clear|contains)
+            _arguments -C \
+                "${list_opts[@]}" \
+                '--scope:Scope [user,system,both]' \
+                ': :_values "scope" "${scopes[@]}"'
+            ;;
+        add)
+            _arguments -C \
+                "${add_opts[@]}" \
+                '--scope:Scope [user,system,both]' \
+                ': :_values "scope" "${scopes[@]}"' \
+                ': :_files'
+            ;;
+        doctor)
+            _arguments -C \
+                "${doctor_opts[@]}" \
+                '--scope:Scope [user,system,both]' \
+                ': :_values "scope" "${scopes[@]}"' \
+                '--max-length:Maximum PATH length warning threshold'
+            ;;
+        known-folders)
+            _arguments -C \
+                "${known_folders_opts[@]}" \
+                '--scope:Scope [user,system,all]' \
+                ': :_values "scope" "user" "system" "all"'
+            ;;
+        profile)
+            _describe -t profile_commands 'profile commands' profile_commands
+            case "${words[3]}" in
+                save|load|delete)
+                    _arguments -C \
+                        '--scope:Scope [user,system]' \
+                        ': :_values "scope" "user" "system"'
+                    ;;
+            esac
+            ;;
+        env)
+            _describe -t env_commands 'env commands' env_commands
+            case "${words[3]}" in
+                list|get|delete)
+                    _arguments -C \
+                        '--scope:Scope [user,system]' \
+                        ': :_values "scope" "user" "system"'
+                    ;;
+                set)
+                    _arguments -C \
+                        '--scope:Scope [user,system]' \
+                        ': :_values "scope" "user" "system"' \
+                        '--type:Variable type [string,expand]' \
+                        ': :_values "type" "string" "expand"'
+                    ;;
+                load)
+                    _arguments -C \
+                        '--scope:Scope [user,system]' \
+                        ': :_values "scope" "user" "system"' \
+                        '--override:Override existing variables' \
+                        ': :_files'
+                    ;;
+            esac
+            ;;
+        project)
+            _describe -t project_commands 'project commands' project_commands
+            case "${words[3]}" in
+                apply)
+                    _arguments -C \
+                        '--auto-trust:Auto-trust project' \
+                        '--scope:Scope [user,system,both]' \
+                        ': :_values "scope" "user" "system" "both"'
+                    ;;
+                trust|untrust)
+                    _arguments -C \
+                        ': :_files'
+                    ;;
+            esac
+            ;;
+        app-paths)
+            _describe -t app_paths_commands 'app-paths commands' app_paths_commands
+            case "${words[3]}" in
+                list|delete)
+                    _arguments -C \
+                        '--scope:Scope [user,system]' \
+                        ': :_values "scope" "user" "system"'
+                    ;;
+                add)
+                    _arguments -C \
+                        '--scope:Scope [user,system]' \
+                        ': :_values "scope" "user" "system"' \
+                        ': :_files'
+                    ;;
+            esac
+            ;;
+        *)
+            _arguments -C \
+                "${global_opts[@]}" \
+                '--color:Color output mode' \
+                ': :_values "color" "${color_opts[@]}"'
+            ;;
+    esac
+}
+
+_pathmanager "$@"
