@@ -21,6 +21,11 @@ else:
     winreg.KEY_READ = 0x20019
     winreg.KEY_SET_VALUE = 0x0002
     winreg.REG_EXPAND_SZ = 2
+    winreg.EnumValue = lambda *args, **kwargs: None
+    winreg.OpenKey = lambda *args, **kwargs: None
+    winreg.QueryValueEx = lambda *args, **kwargs: None
+    winreg.SetValueEx = lambda *args, **kwargs: None
+    winreg.DeleteValue = lambda *args, **kwargs: None
 
 from pathmanager.ui import get_ui
 from rich.rule import Rule

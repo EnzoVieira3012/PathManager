@@ -1,9 +1,8 @@
 """Tests for UI module."""
 
 import os
-import sys
 import json
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 from io import StringIO
 
 import pytest
@@ -245,9 +244,7 @@ class TestCLIColorFlags:
 
     def test_color_never_flag(self):
         """Test --color never disables colors."""
-        from pathmanager.cli import main
-        from pathmanager.ui import detect_color_support
-        from pathmanager.ui import ColorConfig
+        from pathmanager.ui import detect_color_support, ColorConfig
 
         config = ColorConfig(enabled=False, force=False)
         assert detect_color_support(config) is False
