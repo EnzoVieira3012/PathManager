@@ -868,7 +868,7 @@ class PathManager:
 
         # Use SHGetKnownFolderPath via ctypes
         try:
-            from ctypes import windll, byref, create_unicode_buffer
+            from ctypes import windll, byref
             from ctypes.wintypes import GUID, HRESULT
 
             SHGetKnownFolderPath = windll.shell32.SHGetKnownFolderPath
@@ -1561,10 +1561,10 @@ class PathManager:
             config[key]["env_vars"] = env_vars
 
             # Profiles
-            import json
             profiles_dir = self._get_profiles_dir()
             profiles_file = profiles_dir / "profiles.json"
             if profiles_file.exists():
+                import json
                 with open(profiles_file) as f:
                     all_profiles = json.load(f)
                 config[key]["profiles"] = {k: v for k, v in all_profiles.items() if v.get("scope") == s}

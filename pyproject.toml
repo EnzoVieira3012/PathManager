@@ -50,3 +50,7 @@ include = ["pathmanager*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.flake8]
+max-line-length = 100
+ignore = "E501,W503,E231,E221"

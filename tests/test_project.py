@@ -1,7 +1,5 @@
 """Tests for project configuration and snapshot functionality."""
 
-import os
-import json
 import tempfile
 from pathlib import Path
 from unittest.mock import patch, MagicMock
