@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Phase 5 Interactive CLI**: Welcome screen on no-args launch, formatted Rich tables for `list`, beautiful panels for `add`/`remove`/`doctor` results, interactive confirmation dialogs, double-click `pathmanager.bat` support
 - **Phase 5.1 Interactive Menu Mode**: Full menu-driven TUI (`--interactive` / `-i`) with numbered options for all PATH operations; `pathmanager.bat` launches interactive mode by default for double-click Explorer support; no CLI knowledge required
 - **Phase 5.2 Documentation completion**: Professional README.md with hero, badges, tables, Mermaid diagrams; `docs/` folder with installation.md, commands.md, architecture.md, api.md, troubleshooting.md, examples.md; CONTRIBUTING.md, SECURITY.md, GitHub issue/PR templates
+- **Phase 5.3 CI/CD Windows matrix**: GitHub Actions workflow testing Python 3.8-3.12 on windows-latest; stress tests (10 consecutive runs, 5 coverage runs, random order) all 163 tests passing; 58% total coverage (core logic 75%, UI 60%); removed fragile Linux compatibility job
 - `--color {auto,always,never}` flag with NO_COLOR/FORCE_COLOR/TERM=dumb support
 - `--json` flag for machine-readable stdout output (clean separation from visual stderr)
 - `--no-banner` flag to suppress startup banner

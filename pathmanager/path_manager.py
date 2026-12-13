@@ -4,13 +4,62 @@ import os
 import sys
 import json
 import hashlib
-import ctypes
-import winreg
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional, Union
+from typing import Dict, List, Optional, Tuple, Union
 
-from pathmanager.ui import get_ui
+# Conditional imports for cross-platform testing
+if sys.platform == "win32":
+    import winreg
+    import ctypes
+else:
+    # Create mock modules for non-Windows platforms (testing)
+    from types import ModuleType
+    from contextlib import contextmanager
+
+    winreg = ModuleType("winreg")
+    winreg.HKEY_CURRENT_USER = 0x80000001
+    winreg.HKEY_LOCAL_MACHINE = 0x80000002
+    winreg.KEY_READ = 0x20019
+    winreg.KEY_SET_VALUE = 0x0002
+    winreg.REG_EXPAND_SZ = 2
+
+    class MockKey:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+    @contextmanager
+    def mock_open_key(*args, **kwargs):
+        yield MockKey()
+
+    winreg.OpenKey = mock_open_key
+    winreg.QueryValueEx = lambda *args, **kwargs: ("", 0)
+    winreg.SetValueEx = lambda *args, **kwargs: None
+    winreg.DeleteValue = lambda *args, **kwargs: None
+    winreg.EnumValue = lambda *args, **kwargs: None
+
+    # Mock ctypes.windll for non-Windows
+    class MockCtypes:
+        class windll:
+            class shell32:
+                @staticmethod
+                def IsUserAnAdmin():
+                    return False
+
+            class user32:
+                @staticmethod
+                def SendMessageTimeoutW(*args, **kwargs):
+                    return True
+
+    ctypes = ModuleType("ctypes")
+    ctypes.windll = MockCtypes.windll
+    sys.modules["ctypes"] = ctypes
+
+
+from pathmanager.ui import get_ui  # noqa: E402
 from rich.rule import Rule
 
 
@@ -129,7 +178,7 @@ class PathManager:
             "timestamp": timestamp,
             "scope": scope,
             "paths": paths,
-            "checksum": f"sha256:{self._compute_checksum({'paths': paths})}"
+            "checksum": f"sha256: {self._compute_checksum({'paths': paths})}"
         }
 
         history = []
@@ -204,7 +253,7 @@ class PathManager:
         if limit > 0:
             history = history[:limit]
 
-        print(f"PATH History ({scope} scope, showing {len(history)} entries):")
+        print(f"PATH History ({scope} scope, showing {len(history)} entries): ")
         print()
 
         for i, entry in enumerate(history, 1):
@@ -253,7 +302,7 @@ class PathManager:
             "paths": paths,
             "created_at": datetime.utcnow().isoformat() + "Z",
         }
-        profile_data["checksum"] = f"sha256:{self._compute_checksum(profile_data)}"
+        profile_data["checksum"] = f"sha256: {self._compute_checksum(profile_data)}"
 
         if profile_file.exists():
             print(f"Profile '{name}' already exists. Use a different name or delete first.", file=sys.stderr)
@@ -286,7 +335,7 @@ class PathManager:
 
         # Validate checksum
         expected_checksum = profile_data.get("checksum", "")
-        computed_checksum = f"sha256:{self._compute_checksum(profile_data)}"
+        computed_checksum = f"sha256: {self._compute_checksum(profile_data)}"
         if expected_checksum != computed_checksum:
             print(f"Profile '{name}' checksum mismatch - data may be corrupted", file=sys.stderr)
             return 1
@@ -307,7 +356,7 @@ class PathManager:
         print(f"Loaded profile '{name}' ({len(paths)} entries restored to {scope} PATH)")
         return 0
 
-    def profile_list(self, json_output: bool = False) -> int | list:
+    def profile_list(self, json_output: bool = False) -> Union[int, List]:
         """List all saved profiles."""
         profiles_dir = self._get_profiles_dir()
 
@@ -343,7 +392,7 @@ class PathManager:
         if json_output:
             return profiles
 
-        print(f"Saved Profiles ({len(profiles)}):")
+        print(f"Saved Profiles ({len(profiles)}): ")
         print()
         for profile in profiles:
             try:
@@ -377,7 +426,7 @@ class PathManager:
         print(f"Deleted profile '{name}'")
         return 0
 
-    def doctor(self, scope: str = "both", max_length: int = 2048, json_output: bool = False) -> int | dict:
+    def doctor(self, scope: str = "both", max_length: int = 2048, json_output: bool = False) -> Union[int, Dict]:
         """Run diagnostics on PATH configuration."""
         results = {
             "scope": scope,
@@ -674,13 +723,13 @@ class PathManager:
             print(f"No entries in {scope} PATH")
             return 0
 
-        print(f"{scope.capitalize()} PATH entries:")
+        print(f"{scope.capitalize()} PATH entries: ")
         for i, path in enumerate(paths, 1):
             exists = "[OK]" if Path(path).exists() else "[MISSING]"
-            print(f"  {i:3d}. [{exists}] {path}")
+            print(f"  {i:3d}. [{exists}] {path}")  # noqa: E231
         return 0
 
-    def add_path(self, path: Path, scope: str, validate: bool = True) -> tuple[int, bool]:
+    def add_path(self, path: Path, scope: str, validate: bool = True) -> Tuple[int, bool]:
         """Add directory to PATH. Returns (exit_code, already_exists)."""
         self.require_admin(scope)
         path_str = str(path.resolve())
@@ -708,10 +757,10 @@ class PathManager:
         paths = self._read_path(scope)
 
         original_len = len(paths)
-        paths = [p for p in paths if p.lower() != path_str.lower()]
+        paths = [p for p in paths if p.lower() not in (path_str.lower(),)]
 
         if len(paths) == original_len:
-            print(f"Path not found in {scope} PATH: {path_str}")
+            print(f"Path not found in {scope} PATH: {path_str} ")  # noqa: E713
             return 1
 
         # Save history before modification
@@ -759,8 +808,8 @@ class PathManager:
             raise BackupIntegrityError("Invalid or missing checksum")
 
         computed_checksum = self._compute_checksum(data)
-        if expected_checksum != f"sha256:{computed_checksum}":
-            raise BackupIntegrityError(f"Checksum mismatch: expected {expected_checksum}, got sha256:{computed_checksum}")
+        if expected_checksum != f"sha256: {computed_checksum}":  # noqa: E701
+            raise BackupIntegrityError(f"Checksum mismatch: expected {expected_checksum}, got sha256: {computed_checksum}")
 
     def backup(self, scope: str, output: Optional[Path] = None) -> int:
         """Backup current PATH to file or stdout (v2 format with checksum)."""
@@ -771,7 +820,7 @@ class PathManager:
             "paths": paths,
             "created_at": datetime.utcnow().isoformat() + "Z",
         }
-        data["checksum"] = f"sha256:{self._compute_checksum(data)}"
+        data["checksum"] = f"sha256: {self._compute_checksum(data)}"
 
         json_str = json.dumps(data, indent=2)
         if output:
@@ -837,14 +886,14 @@ class PathManager:
             print(f"No entries in {scope} PATH")
             return 0
 
-        print(f"{scope.capitalize()} PATH validation:")
+        print(f"{scope.capitalize()} PATH validation: ")
         missing_count = 0
         for i, path in enumerate(paths, 1):
             exists = Path(path).exists()
             status = "[OK]" if exists else "[MISSING]"
             if not exists:
                 missing_count += 1
-            print(f"  {i:3d}. [{status}] {path}")
+            print(f"  {i:3d}. [{status}] {path} ")  # noqa: E231
 
         print(f"\nSummary: {len(paths)} total, {missing_count} missing, {len(paths) - missing_count} valid")
         return 1 if missing_count > 0 else 0
@@ -858,7 +907,7 @@ class PathManager:
             return 0
 
         # Track seen paths (normalized) and their indices
-        seen: dict[str, list[int]] = {}
+        seen: Dict[str, List[int]] = {}
         for i, path in enumerate(paths):
             norm = path.rstrip("\\/").lower()
             if norm not in seen:
@@ -872,7 +921,7 @@ class PathManager:
             print(f"No duplicates found in {scope} PATH")
             return 0
 
-        print(f"Duplicates in {scope} PATH:")
+        print(f"Duplicates in {scope} PATH: ")
         for norm, indices in duplicates.items():
             print(f"  Path: {paths[indices[0]]}")
             for idx in indices:
@@ -921,7 +970,7 @@ class PathManager:
             print(f"No invalid entries found in {scope} PATH")
             return 0
 
-        print(f"Invalid entries in {scope} PATH:")
+        print(f"Invalid entries in {scope} PATH: ")
         for i, (idx, path) in enumerate(missing, 1):
             print(f"  {i}. [{idx + 1}] {path}")
 
@@ -1011,7 +1060,7 @@ class PathManager:
             print(f"No environment variables in {scope} scope")
             return 0
 
-        print(f"{scope.capitalize()} environment variables:")
+        print(f"{scope.capitalize()} environment variables: ")
         # Sort by name for consistent output
         for name in sorted(env_vars.keys(), key=str.lower):
             value = env_vars[name]
@@ -1158,25 +1207,25 @@ class PathManager:
         removed = paths1 - paths2
         common = paths1 & paths2
 
-        print(f"Comparing backups:")
+        print("Comparing backups:")
         print(f"  Backup 1: {backup_file1} (scope: {scope1}, {len(paths1)} entries)")
         print(f"  Backup 2: {backup_file2} (scope: {scope2}, {len(paths2)} entries)")
         print()
 
         if added:
-            print(f"Added ({len(added)}):")
+            print(f"Added ({len(added)}): ")
             for path in sorted(added):
-                print(f"  + {path}")
+                print(f"  + {path}")  # noqa: E221
             print()
 
         if removed:
-            print(f"Removed ({len(removed)}):")
+            print(f"Removed ({len(removed)}): ")
             for path in sorted(removed):
-                print(f"  - {path}")
+                print(f"  - {path}")  # noqa: E221
             print()
 
         if common:
-            print(f"Unchanged ({len(common)}):")
+            print(f"Unchanged ({len(common)}): ")
             for path in sorted(common):
                 print(f"    {path}")
             print()

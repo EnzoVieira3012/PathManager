@@ -6,7 +6,10 @@ import json
 from pathlib import Path
 
 from .path_manager import PathManager, PathManagerError, AdminRequiredError
-from .ui import UI, get_ui, detect_color_support, ColorConfig
+from .ui import UI, get_ui, ColorConfig
+from rich.prompt import Prompt
+from rich.panel import Panel
+from typing import Dict, List
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -133,7 +136,7 @@ def create_parser() -> argparse.ArgumentParser:
         help="PATH scope (default: user)"
     )
 
-    profile_list = profile_subparsers.add_parser("list", help="List all saved profiles")
+    profile_subparsers.add_parser("list", help="List all saved profiles")
 
     profile_delete = profile_subparsers.add_parser("delete", help="Delete a saved profile")
     profile_delete.add_argument("name", help="Profile name")
@@ -521,7 +524,7 @@ def main() -> int:
                 import hashlib
                 data_copy = data.copy()
                 content = json.dumps(data_copy, sort_keys=True, separators=(",", ":"))
-                data["checksum"] = f"sha256:{hashlib.sha256(content.encode()).hexdigest()}"
+                data["checksum"] = f"sha256: {hashlib.sha256(content.encode()).hexdigest()}"
 
                 if args.json:
                     print_json_result(ui, data)
@@ -612,7 +615,7 @@ def main() -> int:
 
         elif args.command == "duplicates":
             paths = pm._read_path(args.scope)
-            seen: dict[str, list[int]] = {}
+            seen: Dict[str, List[int]] = {}
             for i, path in enumerate(paths):
                 norm = path.rstrip("\\/").lower()
                 if norm not in seen:

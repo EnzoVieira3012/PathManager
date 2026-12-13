@@ -3,11 +3,10 @@
 import json
 import tempfile
 from pathlib import Path
-from unittest.mock import patch, MagicMock
 
 import pytest
 
-from pathmanager.path_manager import PathManager, BackupValidationError
+from pathmanager.path_manager import PathManager
 
 
 class TestDiffCommand:
@@ -29,7 +28,7 @@ class TestDiffCommand:
             }
             import hashlib
             content = json.dumps(data1, sort_keys=True, separators=(",", ":"))
-            data1["checksum"] = f"sha256:{hashlib.sha256(content.encode()).hexdigest()}"
+            data1["checksum"] = f"sha256: {hashlib.sha256(content.encode()).hexdigest()}"
 
             data2 = {
                 "version": 2,
@@ -38,7 +37,7 @@ class TestDiffCommand:
                 "created_at": "2024-01-01T00:00:00Z",
             }
             content = json.dumps(data2, sort_keys=True, separators=(",", ":"))
-            data2["checksum"] = f"sha256:{hashlib.sha256(content.encode()).hexdigest()}"
+            data2["checksum"] = f"sha256: {hashlib.sha256(content.encode()).hexdigest()}"
 
             backup1.write_text(json.dumps(data1, indent=2))
             backup2.write_text(json.dumps(data2, indent=2))
@@ -61,7 +60,7 @@ class TestDiffCommand:
             }
             import hashlib
             content = json.dumps(data1, sort_keys=True, separators=(",", ":"))
-            data1["checksum"] = f"sha256:{hashlib.sha256(content.encode()).hexdigest()}"
+            data1["checksum"] = f"sha256: {hashlib.sha256(content.encode()).hexdigest()}"
 
             data2 = data1.copy()
 

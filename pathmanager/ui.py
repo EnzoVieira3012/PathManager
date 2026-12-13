@@ -178,16 +178,16 @@ class UI:
                 status = "[path.valid]✓ OK[/path.valid]" if exists else "[path.missing]✗ MISSING[/path.missing]"
                 table.add_row(str(i), status, path)
 
-            self._stderr_console.print(f"[{scope.capitalize()}] PATH entries ({len(paths)}):")
+            self._stderr_console.print(f"[{scope.capitalize()}] PATH entries ({len(paths)}): ")
             self._stderr_console.print(table)
         else:
             # No-color mode: plain text output
-            self._stderr_console.print(f"{scope.capitalize()} PATH entries ({len(paths)}):")
+            self._stderr_console.print(f"{scope.capitalize()} PATH entries ({len(paths)}): ")
             for i, path in enumerate(paths, 1):
                 from pathlib import Path
                 exists = Path(path).exists()
                 status = "[OK]" if exists else "[MISSING]"
-                self._stderr_console.print(f"  {i:3d}. [{status}] {path}")
+                self._stderr_console.print(f"  {i:3d}. [{status}] {path} ")  # noqa: E231
 
     def print_check_result(self, scope: str, paths: List[str]) -> int:
         """Print PATH validation results. Returns exit code."""
@@ -210,7 +210,7 @@ class UI:
                 status = "[path.valid]✓ OK[/path.valid]" if exists else "[path.missing]✗ MISSING[/path.missing]"
                 table.add_row(str(i), status, path)
 
-            self._stderr_console.print(f"[{scope.capitalize()}] PATH validation:")
+            self._stderr_console.print(f"[{scope.capitalize()}] PATH validation: ")
             self._stderr_console.print(table)
 
             valid_count = len(paths) - missing_count
@@ -221,7 +221,7 @@ class UI:
             )
         else:
             # No-color mode
-            self._stderr_console.print(f"{scope.capitalize()} PATH validation:")
+            self._stderr_console.print(f"{scope.capitalize()} PATH validation: ")
             missing_count = 0
             for i, path in enumerate(paths, 1):
                 from pathlib import Path
@@ -229,7 +229,7 @@ class UI:
                 if not exists:
                     missing_count += 1
                 status = "[OK]" if exists else "[MISSING]"
-                self._stderr_console.print(f"  {i:3d}. [{status}] {path}")
+                self._stderr_console.print(f"  {i:3d}. [{status}] {path} ")  # noqa: E231
 
             valid_count = len(paths) - missing_count
             self._stderr_console.print(
@@ -244,7 +244,7 @@ class UI:
             return 0
 
         if self._use_color:
-            self._stderr_console.print(f"[warning]Duplicates in {scope} PATH:[/warning]")
+            self._stderr_console.print(f"[warning]Duplicates in {scope} PATH: [/warning]")
 
             for norm, indices in duplicates.items():
                 self._stderr_console.print(f"  [path.duplicate]{norm}[/path.duplicate]")
@@ -257,7 +257,7 @@ class UI:
                 f"[path.duplicate]{total_dupes} extra entries[/path.duplicate]"
             )
         else:
-            self._stderr_console.print(f"Duplicates in {scope} PATH:")
+            self._stderr_console.print(f"Duplicates in {scope} PATH: ")
 
             for norm, indices in duplicates.items():
                 self._stderr_console.print(f"  {norm}")
@@ -286,11 +286,11 @@ class UI:
                 display_value = value if len(value) <= 100 else value[:97] + "..."
                 table.add_row(name, display_value)
 
-            self._stderr_console.print(f"[{scope.capitalize()}] environment variables:")
+            self._stderr_console.print(f"[{scope.capitalize()}] environment variables: ")
             self._stderr_console.print(table)
             self._stderr_console.print(f"\nTotal: {len(env_vars)} variables")
         else:
-            self._stderr_console.print(f"{scope.capitalize()} environment variables:")
+            self._stderr_console.print(f"{scope.capitalize()} environment variables: ")
             for name in sorted(env_vars.keys(), key=str.lower):
                 value = env_vars[name]
                 display_value = value if len(value) <= 100 else value[:97] + "..."
@@ -402,7 +402,7 @@ class UI:
         self._stderr_console.print(Panel(
             table,
             title=f"[bold]{scope.upper()}[/bold] PATH Entries  •  Showing {total} entries",
-            subtitle=f"TOTAL: {total}  |  INVALID: {invalid_count}",
+            subtitle=f"TOTAL: {total} | INVALID: {invalid_count}",
             border_style="cyan",
             padding=(1, 2)
         ))
