@@ -88,10 +88,11 @@ Summary: 7 OK  |  1 WARN  |  0 ERROR
 | Category | Capabilities |
 |----------|--------------|
 | **PATH Management** | List, add, remove, check, find duplicates, sort, clear invalid |
-| **Environment Variables** | Full CRUD: list, get, set, delete, rename |
+| **Environment Variables** | Full CRUD: list, get, set, delete, rename, load from .env, temp vars |
 | **Safety & Validation** | Backup/restore with SHA-256, undo, history, diff |
 | **Profiles** | Named configurations: save, load, list, delete |
 | **Diagnostics** | `doctor` — 8 health checks per scope |
+| **Project Environments** | Project configs, trust model, shell hooks, snapshots, env snapshots |
 | **Interactive Mode** | Menu-driven TUI for non-technical users |
 | **Automation** | `--json` output, `--yes` flags, exit codes |
 
@@ -232,6 +233,69 @@ pathmanager --interactive
 | `relative_paths` | Non-absolute PATH entries | WARN |
 | `unexpanded_variables` | Unresolved `%VAR%` references | WARN |
 | `long_entries` | Individual entries \> 260 chars | WARN |
+
+### Project Environment Commands
+
+| Command | Description | Example |
+|---------|-------------|---------|
+| `project init [--force]` | Create `pathmanager.toml` in current directory | `pathmanager project init` |
+| `project trust [path]` | Trust project directory for auto-load | `pathmanager project trust` |
+| `project untrust [path]` | Untrust project directory | `pathmanager project untrust` |
+| `project list-trusted` | List all trusted projects | `pathmanager project list-trusted` |
+| `project apply [config] [--scope] [--auto-trust]` | Apply project config to environment | `pathmanager project apply --auto-trust` |
+| `project snapshot <file> [--scope]` | Create environment snapshot | `pathmanager project snapshot snap.json` |
+| `project diff <file1> <file2>` | Compare two snapshots | `pathmanager project diff a.json b.json` |
+| `project hook install` | Print shell hook installation instructions | `pathmanager project hook install` |
+| `project hook generate` | Generate shell hook script | `pathmanager project hook generate` |
+
+### Project Configuration (`pathmanager.toml`)
+
+Create a `pathmanager.toml` in your project root to define project-specific settings:
+
+```toml
+[profile]
+# Profile to auto-load (must exist in PathManager profiles)
+# name = "dev"
+# Scope: "user" or "system"
+scope = "user"
+# Auto-load when entering project directory (requires trust)
+auto_load = false
+
+[env]
+# Environment variables to set when loading this project
+MY_VAR = "value"
+ANOTHER_VAR = "another_value"
+
+[paths]
+# Additional PATH entries to add (relative paths resolved from project root)
+add = [
+    "./venv/Scripts",
+    "./node_modules/.bin",
+]
+```
+
+**Trust Model:** For security, project auto-load requires explicit trust. Run `pathmanager project trust` in the project directory, or use `--auto-trust` with `apply`.
+
+### Shell Hooks (Auto-load on Directory Change)
+
+Enable automatic project environment loading when changing directories:
+
+```bash
+# Bash/Zsh - add to .bashrc or .zshrc
+source <(pathmanager project hook generate)
+
+# Or print installation instructions
+pathmanager project hook install
+```
+
+The hook detects `pathmanager.toml` in the current or parent directories and auto-trusts/applies the project configuration.
+
+### Environment Variable Commands (Extended)
+
+| Command | Description | Example |
+|---------|-------------|---------|
+| `env load [file] [--scope] [--override]` | Load variables from `.env` file | `pathmanager env load .env --override` |
+| `env temp <name> <value>` | Set temporary variable (current session) | `pathmanager env temp MY_VAR value` |
 
 ---
 

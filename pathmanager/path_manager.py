@@ -116,6 +116,91 @@ class PathManager:
         self._system_hkey = winreg.HKEY_LOCAL_MACHINE
         self._history_dir = Path(os.environ.get("APPDATA", Path.home())) / "PathManager" / "history"
         self._history_dir.mkdir(parents=True, exist_ok=True)
+        self._project_config_manager = None
+
+    @property
+    def project_config_manager(self):
+        """Lazy-load ProjectConfigManager."""
+        if self._project_config_manager is None:
+            from pathmanager.project import ProjectConfigManager
+            self._project_config_manager = ProjectConfigManager()
+        return self._project_config_manager
+
+    def find_project_config(self, start_path: Path = None) -> Path | None:
+        """Find pathmanager.toml in current or parent directories."""
+        return self.project_config_manager.find_config(start_path)
+
+    def load_project_config(self, config_path: Path):
+        """Load project configuration from file."""
+        return self.project_config_manager.load_config(config_path)
+
+    def apply_project_config(self, config, config_path: Path, scope: str = None, auto_trust: bool = False) -> int:
+        """Apply project configuration to environment."""
+        if scope is None:
+            scope = config.scope
+
+        project_dir = config_path.parent
+
+        if config.auto_load or auto_trust:
+            if not self.project_config_manager.is_trusted(project_dir):
+                if auto_trust:
+                    self.project_config_manager.trust(project_dir)
+                    print(f"Auto-trusted project: {project_dir}")
+                else:
+                    print(f"Project not trusted. Run 'pathmanager project trust {project_dir}' to enable auto-load.")
+                    return 1
+
+        # Apply environment variables
+        if config.env_vars:
+            current_env = self._read_env_vars(scope)
+            for key, value in config.env_vars.items():
+                if key in current_env:
+                    print(f"Skipping existing env var: {key}")
+                    continue
+                self._write_env_var(scope, key, value)
+            print(f"Applied {len(config.env_vars)} environment variable(s) from project config")
+
+        # Apply PATH additions
+        if config.path_add:
+            current_paths = self._read_path(scope)
+            added = 0
+            for path in config.path_add:
+                # Resolve relative paths
+                if not os.path.isabs(path):
+                    project_dir = config_path.parent if hasattr(config, 'config_path') else Path.cwd()
+                    path = str((project_dir / path).resolve())
+                if path not in current_paths:
+                    current_paths.append(path)
+                    added += 1
+            if added:
+                self._write_path(scope, current_paths)
+                print(f"Added {added} PATH entries from project config")
+
+        # Apply profile if specified
+        if config.profile_name:
+            self._apply_profile(config.profile_name, scope)
+
+        return 0
+
+    def _apply_profile(self, profile_name: str, scope: str) -> int:
+        """Apply a saved profile."""
+        # Import here to avoid circular import
+        from pathmanager.path_manager import PathManager
+        # Find and apply profile
+        profiles_dir = Path(os.environ.get("APPDATA", Path.home())) / "PathManager" / "profiles"
+        profile_file = profiles_dir / f"{profile_name}.json"
+        if profile_file.exists():
+            import json
+            with open(profile_file) as f:
+                profile = json.load(f)
+            self._write_path(scope, profile.get("paths", []))
+            for key, value in profile.get("env_vars", {}).items():
+                self._write_env_var(scope, key, value)
+            print(f"Applied profile: {profile_name}")
+            return 0
+        else:
+            print(f"Profile not found: {profile_name}")
+            return 1
 
     @staticmethod
     def is_admin() -> bool:
@@ -1162,6 +1247,51 @@ class PathManager:
         self._delete_env_var(scope, actual_old)
         self._write_env_var(scope, new_name, value)
         print(f"Renamed {scope} environment variable: {actual_old} -> {new_name}")
+        return 0
+
+    def load_env_file(self, env_file: Path, scope: str = "user", override: bool = False) -> int:
+        """Load environment variables from .env file."""
+        if not env_file.exists():
+            print(f"Environment file not found: {env_file}")
+            return 1
+
+        self.require_admin(scope)
+        try:
+            content = env_file.read_text(encoding="utf-8")
+        except OSError as e:
+            print(f"Error reading {env_file}: {e}")
+            return 1
+
+        env_vars = {}
+        for line in content.splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip().strip('"\'')
+            env_vars[key] = value
+
+        if not env_vars:
+            print("No valid environment variables found in file")
+            return 0
+
+        current_env = self._read_env_vars(scope)
+        added = 0
+        skipped = 0
+
+        for key, value in env_vars.items():
+            if key in current_env and not override:
+                skipped += 1
+                continue
+            self._write_env_var(scope, key, value)
+            added += 1
+
+        print(f"Loaded {added} environment variable(s) from {env_file} into {scope} scope")
+        if skipped:
+            print(f"Skipped {skipped} existing variable(s) (use --override to replace)")
         return 0
 
     def diff_backups(self, backup_file1: Path, backup_file2: Path) -> int:
