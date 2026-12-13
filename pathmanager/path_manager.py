@@ -9,23 +9,52 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
 
-# Conditional winreg import for cross-platform testing
+# Conditional imports for cross-platform testing
 if sys.platform == "win32":
     import winreg
 else:
-    # Create a mock winreg for non-Windows platforms (testing)
+    # Create mock modules for non-Windows platforms (testing)
     from types import ModuleType
+    from contextlib import contextmanager
+
     winreg = ModuleType("winreg")
     winreg.HKEY_CURRENT_USER = 0x80000001
     winreg.HKEY_LOCAL_MACHINE = 0x80000002
     winreg.KEY_READ = 0x20019
     winreg.KEY_SET_VALUE = 0x0002
     winreg.REG_EXPAND_SZ = 2
-    winreg.EnumValue = lambda *args, **kwargs: None
-    winreg.OpenKey = lambda *args, **kwargs: None
-    winreg.QueryValueEx = lambda *args, **kwargs: None
+
+    class MockKey:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return None
+
+    @contextmanager
+    def mock_open_key(*args, **kwargs):
+        yield MockKey()
+
+    winreg.OpenKey = mock_open_key
+    winreg.QueryValueEx = lambda *args, **kwargs: ("", 0)
     winreg.SetValueEx = lambda *args, **kwargs: None
     winreg.DeleteValue = lambda *args, **kwargs: None
+    winreg.EnumValue = lambda *args, **kwargs: None
+
+    # Mock ctypes.windll for non-Windows
+    class MockCtypes:
+        class windll:
+            class shell32:
+                @staticmethod
+                def IsUserAnAdmin():
+                    return False
+            class user32:
+                @staticmethod
+                def SendMessageTimeoutW(*args, **kwargs):
+                    return True
+
+    ctypes = ModuleType("ctypes")
+    ctypes.windll = MockCtypes.windll
+    sys.modules["ctypes"] = ctypes
 
 from pathmanager.ui import get_ui
 from rich.rule import Rule
