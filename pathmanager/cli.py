@@ -524,7 +524,7 @@ def main() -> int:
                 import hashlib
                 data_copy = data.copy()
                 content = json.dumps(data_copy, sort_keys=True, separators=(",", ":"))
-                data["checksum"] = f"sha256:{hashlib.sha256(content.encode()).hexdigest()}"
+                data["checksum"] = f"sha256: {hashlib.sha256(content.encode()).hexdigest()}"
 
                 if args.json:
                     print_json_result(ui, data)

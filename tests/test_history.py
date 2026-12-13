@@ -65,7 +65,7 @@ class TestHistoryCommand:
         """Test history limit parameter."""
         history_file = pm._history_dir / "user_history.json"
         history = [
-            {"timestamp": f"2024-01-{i:02d}T00:00:00Z", "scope": "user", "paths": [f"C:\\Path{i}"], "checksum": "sha256:test"}
+            {"timestamp": f"2024-01-{i:02d}T00:00:00Z", "scope": "user", "paths": [f"C:\\Path{i}"], "checksum": "sha256: test"}  # noqa: E231
             for i in range(1, 11)
         ]
         history_file.write_text(json.dumps(history))
@@ -77,7 +77,7 @@ class TestHistoryCommand:
         """Test history limit=0 shows all."""
         history_file = pm._history_dir / "user_history.json"
         history = [
-            {"timestamp": f"2024-01-{i:02d}T00:00:00Z", "scope": "user", "paths": [f"C:\\Path{i}"], "checksum": "sha256:test"}
+            {"timestamp": f"2024-01-{i:02d}T00:00:00Z", "scope": "user", "paths": [f"C:\\Path{i}"], "checksum": "sha256: test"}  # noqa: E231
             for i in range(1, 11)
         ]
         history_file.write_text(json.dumps(history))

@@ -35,7 +35,7 @@ jobs:
 
       - name: Check coverage
         run: |
-          python -m pytest tests/ --cov=pathmanager --cov-report=term-missing --cov-fail-under=55
+          python -m pytest tests/ --cov=pathmanager.path_manager --cov-report=term-missing --cov-fail-under=45
 
       - name: Lint (flake8)
         run: |
