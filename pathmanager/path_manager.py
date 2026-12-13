@@ -5,10 +5,22 @@ import sys
 import json
 import hashlib
 import ctypes
-import winreg
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
+
+# Conditional winreg import for cross-platform testing
+if sys.platform == "win32":
+    import winreg
+else:
+    # Create a mock winreg for non-Windows platforms (testing)
+    from types import ModuleType
+    winreg = ModuleType("winreg")
+    winreg.HKEY_CURRENT_USER = 0x80000001
+    winreg.HKEY_LOCAL_MACHINE = 0x80000002
+    winreg.KEY_READ = 0x20019
+    winreg.KEY_SET_VALUE = 0x0002
+    winreg.REG_EXPAND_SZ = 2
 
 from pathmanager.ui import get_ui
 from rich.rule import Rule
