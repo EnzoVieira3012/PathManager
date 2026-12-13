@@ -8,7 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Phase 5.4 PyPI Publish**: Trusted publishing via OIDC, automated release workflow, GitHub Releases
+- **Phase 6.0 Project Environment**: Project configurations with `pathmanager.toml`, trust model, shell hooks, environment snapshots
+- `project init` command - Create project configuration file with defaults
+- `project trust/untrust/list-trusted` commands - Manage trusted project directories
+- `project apply` command - Apply project config (env vars, PATH additions, profiles) with `--auto-trust` option
+- `project snapshot/diff` commands - Create and compare full environment snapshots (PATH + env vars + doctor)
+- `project hook install/generate` commands - Shell hook generation for auto-loading on directory change (bash/zsh/PowerShell/CMD)
+- `env load` command - Load environment variables from `.env` files with `--override` option
+- `env temp` command - Set temporary environment variables for current session
+- `ProjectConfigManager` class - Manage project configs, trust files (SHA-256 hashed paths), auto-discovery in parent directories
+- `EnvironmentSnapshot` class - Capture/compare full environment state (user + system scopes) with human-readable diff formatting
+- Integration: `PathManager.find_project_config()`, `load_project_config()`, `apply_project_config()` for programmatic use
+- 20 new tests for project config, snapshot, and env load functionality
 
 ## [1.0.0] - 2026-12-13
 
