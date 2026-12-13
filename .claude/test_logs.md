@@ -1680,3 +1680,124 @@ Workflow will run on windows-latest with full Python matrix.
 - Safe for CI/CD pipelines on any OS
 - Linux CI runs subset with `-k "not admin and not system"`
 **Status:** ✅ PASS - Zero real Windows registry modifications in tests
+
+---
+
+## Phase 6.1: App Paths, Known Folders, doctor --fix - Test Results
+
+### Test 131: App Paths - List user scope (manual)
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\Scripts\pathmanager app-paths list --scope user
+```
+**Output:** Lists 21 App Paths from HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths (code.exe, wt.exe, winget.exe, etc.)
+**Exit code:** 0
+**Status:** ✅ PASS - Lists per-application PATH overrides
+
+### Test 132: App Paths - Add user scope (manual)
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\Scripts\pathmanager app-paths add testapp.exe "C:\Tools\testapp.exe"
+```
+**Output:** [OK] Added App Path: testapp.exe -> C:\Tools\testapp.exe
+**Exit code:** 0
+**Status:** ✅ PASS - Creates registry key with default value
+
+### Test 133: App Paths - List after add (manual)
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\Scripts\pathmanager app-paths list --scope user
+```
+**Output:** testapp.exe appears in list alongside system App Paths
+**Exit code:** 0
+**Status:** ✅ PASS - New App Path visible in list
+
+### Test 134: App Paths - Delete user scope (manual)
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\Scripts\pathmanager app-paths delete testapp.exe
+```
+**Output:** [OK] Deleted App Path: testapp.exe
+**Exit code:** 0
+**Status:** ✅ PASS - Removes registry key
+
+### Test 135: App Paths - System scope requires admin (manual)
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\Scripts\pathmanager app-paths add testapp.exe "C:\Tools\testapp.exe" --scope system
+```
+**Output:** [ERROR] Administrator privileges required for system scope
+**Exit code:** 1
+**Status:** ✅ PASS - Admin detection enforced for system scope
+
+### Test 136: Known Folders - List all (manual)
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\Scripts\pathmanager known-folders
+```
+**Output:** Shows 12 Known Folders (AppData, Desktop, Documents, Downloads, LocalAppData, ProgramFiles, ProgramFilesX86, ProgramData, Public, System, UserProfile, Windows)
+**Exit code:** 0
+**Status:** ✅ PASS - SHGetKnownFolderPath via ctypes working
+
+### Test 137: Known Folders - Filter by scope (manual)
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\Scripts\pathmanager known-folders --scope user
+```
+**Output:** Shows only user-specific Known Folders
+**Exit code:** 0
+**Status:** ✅ PASS - Scope filtering works
+
+### Test 138: Doctor Fix - User scope with missing dirs (manual)
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\Scripts\pathmanager add "C:\DoesNotExist123" --no-validate
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\Scripts\pathmanager add "C:\DoesNotExist456" --no-validate
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\Scripts\pathmanager doctor --fix --scope user
+```
+**Output:**
+```
+Fixed 4 issue(s) in user scope
+Total fixed: 4
+```
+**Exit code:** 0
+**Status:** ✅ PASS - Auto-fix removes missing directories and empty entries
+
+### Test 139: Doctor Fix - Verification after fix (manual)
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\Scripts\pathmanager list --scope user
+```
+**Output:** No PATH entries in user scope (all invalid entries removed)
+**Exit code:** 0
+**Status:** ✅ PASS - User PATH cleaned completely
+
+### Test 140: Doctor Fix - System scope requires admin (manual)
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\Scripts\pathmanager doctor --fix --scope system
+```
+**Output:** Skipping system scope: requires administrator privileges
+**Exit code:** 0
+**Status:** ✅ PASS - Admin detection enforced, graceful skip
+
+### Test 141: Doctor Fix - JSON output (manual)
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\Scripts\pathmanager --json doctor --fix --scope user
+```
+**Output:** `{"user": {"fixed": 0, "fixes": [], "remaining_entries": 0}, "total_fixed": 0}`
+**Exit code:** 0
+**Status:** ✅ PASS - JSON output works for --fix
+
+### Test 142: App Paths - JSON output (manual)
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\Scripts\pathmanager --json app-paths list --scope user
+```
+**Output:** JSON object with 21 App Paths entries
+**Exit code:** 0
+**Status:** ✅ PASS - JSON output works for app-paths
+
+### Test 143: Known Folders - JSON output (manual)
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\Scripts\pathmanager --json known-folders
+```
+**Output:** JSON object with 12 Known Folders
+**Exit code:** 0
+**Status:** ✅ PASS - JSON output works for known-folders
+
+### Test 144: Unit Tests - All 160 tests passing
+```bash
+C:\Users\enzov\AppData\Local\Programs\Python\Python312\python.exe -m pytest tests/ -v
+```
+**Output:** 160 passed in 0.52s (13 new tests for Phase 6.1)
+**Status:** ✅ PASS - Full test suite passes including Phase 6.1

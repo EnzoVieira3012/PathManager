@@ -8,18 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Phase 6.0 Project Environment**: Project configurations with `pathmanager.toml`, trust model, shell hooks, environment snapshots
-- `project init` command - Create project configuration file with defaults
-- `project trust/untrust/list-trusted` commands - Manage trusted project directories
-- `project apply` command - Apply project config (env vars, PATH additions, profiles) with `--auto-trust` option
-- `project snapshot/diff` commands - Create and compare full environment snapshots (PATH + env vars + doctor)
-- `project hook install/generate` commands - Shell hook generation for auto-loading on directory change (bash/zsh/PowerShell/CMD)
-- `env load` command - Load environment variables from `.env` files with `--override` option
-- `env temp` command - Set temporary environment variables for current session
-- `ProjectConfigManager` class - Manage project configs, trust files (SHA-256 hashed paths), auto-discovery in parent directories
-- `EnvironmentSnapshot` class - Capture/compare full environment state (user + system scopes) with human-readable diff formatting
-- Integration: `PathManager.find_project_config()`, `load_project_config()`, `apply_project_config()` for programmatic use
-- 20 new tests for project config, snapshot, and env load functionality
+- **Phase 6.1 App Paths, Known Folders, doctor --fix**:
+  - `app-paths list/add/delete` commands - Manage per-application PATH overrides (App Paths registry)
+  - `known-folders` command - List Windows Known Folders via SHGetKnownFolderPath
+  - `doctor --fix` flag - Auto-repair fixable PATH issues (empty entries, duplicates, missing dirs, trailing semicolon)
+  - `PathManager.get_app_paths(scope)` - Get App Paths registry entries
+  - `PathManager.get_known_folders()` - Get Windows Known Folders with 15 common GUIDs
+  - `PathManager.doctor_fix(scope, max_length)` - Auto-fix PATH issues programmatically
+  - 13 new tests for app-paths, known-folders, and doctor --fix
+  - Admin detection enforced for system scope app-paths operations
 
 ## [1.0.0] - 2026-12-13
 

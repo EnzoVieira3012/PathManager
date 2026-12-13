@@ -452,7 +452,150 @@ pathmanager doctor [--scope user|system|both] [--max-length N] [--json]
 - `0` = All OK
 - `1` = Warnings or errors found
 
+### `pathmanager doctor --fix`
+
+Auto-repair fixable PATH issues.
+
+```bash
+pathmanager doctor --fix [--scope user|system|both] [--max-length N] [--json]
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--scope` | `both` | Fix scope |
+| `--max-length` | 2048 | PATH length warning threshold |
+
+**Fixes applied:**
+1. Remove empty PATH entries
+2. Remove duplicate entries (case-insensitive, keeps first)
+3. Remove missing directories
+4. Remove trailing semicolon
+
+**Output (success):**
+```
+✓ Fixed 3 issue(s) in user scope
+✓ Fixed 1 issue(s) in system scope
+Total fixed: 4
+```
+
+**Exit codes:**
+- `0` = Fixes applied or no issues found
+- `1` = Error (e.g., admin required for system)
+
 ---
+
+## Advanced Windows Features
+
+### `pathmanager app-paths list`
+
+List App Paths (per-application PATH overrides).
+
+```bash
+pathmanager app-paths list [--scope user|system] [--json]
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--scope` | `user` | Registry scope |
+
+**Output (default):**
+```
+ App Paths (user scope):
+  myapp.exe -> C:\Tools\myapp.exe
+  another.exe -> C:\Program Files\Another\another.exe
+```
+
+---
+
+### `pathmanager app-paths add`
+
+Add App Path for an application.
+
+```bash
+pathmanager app-paths add <name> <path> [--scope user|system] [--yes] [--json]
+```
+
+| Argument | Description |
+|----------|-------------|
+| `<name>` | Application name (e.g., `myapp.exe`) |
+| `<path>` | Full path to executable |
+| `--scope` | `user` or `system` (default: `user`) |
+
+**Examples:**
+```bash
+pathmanager app-paths add myapp.exe "C:\Tools\myapp.exe"
+pathmanager app-paths add code.exe "C:\Program Files\VS Code\Code.exe" --scope system
+```
+
+**Output:**
+```
+✓ Added App Path: myapp.exe -> C:\Tools\myapp.exe
+```
+
+> **Note**: `--scope system` requires Administrator privileges.
+
+---
+
+### `pathmanager app-paths delete`
+
+Delete an App Path.
+
+```bash
+pathmanager app-paths delete <name> [--scope user|system] [--yes] [--json]
+```
+
+| Argument | Description |
+|----------|-------------|
+| `<name>` | Application name to remove |
+| `--scope` | `user` or `system` (default: `user`) |
+
+**Output:**
+```
+✓ Deleted App Path: myapp.exe
+```
+
+---
+
+### `pathmanager known-folders`
+
+List Windows Known Folders (SHGetKnownFolderPath).
+
+```bash
+pathmanager known-folders [--scope user|system|all] [--json]
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--scope` | `all` | Filter: `user`, `system`, or `all` |
+
+**Output (default):**
+```
+ Known Folders:
+  Desktop: C:\Users\user\Desktop
+  Documents: C:\Users\user\Documents
+  Downloads: C:\Users\user\Downloads
+  AppData: C:\Users\user\AppData\Roaming
+  LocalAppData: C:\Users\user\AppData\Local
+  ProgramFiles: C:\Program Files
+  ProgramFilesX86: C:\Program Files (x86)
+  System32: C:\Windows\System32
+  Windows: C:\Windows
+```
+
+**JSON Output:**
+```json
+{
+  "known_folders": {
+    "Desktop": "C:\\Users\\user\\Desktop",
+    "Documents": "C:\\Users\\user\\Documents",
+    ...
+  }
+}
+```
+
+---
+
+## Interactive Mode
 
 ## Interactive Mode
 
