@@ -8,6 +8,16 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
 
+try:
+    import tomllib
+except ImportError:
+    import tomli as tomllib
+
+try:
+    import tomli_w
+except ImportError:
+    tomli_w = None
+
 # Conditional imports for cross-platform testing
 if sys.platform == "win32":
     import winreg
@@ -116,6 +126,89 @@ class PathManager:
         self._system_hkey = winreg.HKEY_LOCAL_MACHINE
         self._history_dir = Path(os.environ.get("APPDATA", Path.home())) / "PathManager" / "history"
         self._history_dir.mkdir(parents=True, exist_ok=True)
+        self._project_config_manager = None
+
+    @property
+    def project_config_manager(self):
+        """Lazy-load ProjectConfigManager."""
+        if self._project_config_manager is None:
+            from pathmanager.project import ProjectConfigManager
+            self._project_config_manager = ProjectConfigManager()
+        return self._project_config_manager
+
+    def find_project_config(self, start_path: Optional[Path] = None) -> Optional[Path]:
+        """Find pathmanager.toml in current or parent directories."""
+        return self.project_config_manager.find_config(start_path)
+
+    def load_project_config(self, config_path: Path):
+        """Load project configuration from file."""
+        return self.project_config_manager.load_config(config_path)
+
+    def apply_project_config(self, config, config_path: Path, scope: str = None, auto_trust: bool = False) -> int:
+        """Apply project configuration to environment."""
+        if scope is None:
+            scope = config.scope
+
+        project_dir = config_path.parent
+
+        if config.auto_load or auto_trust:
+            if not self.project_config_manager.is_trusted(project_dir):
+                if auto_trust:
+                    self.project_config_manager.trust(project_dir)
+                    print(f"Auto-trusted project: {project_dir}")
+                else:
+                    print(f"Project not trusted. Run 'pathmanager project trust {project_dir}' to enable auto-load.")
+                    return 1
+
+        # Apply environment variables
+        if config.env_vars:
+            current_env = self._read_env_vars(scope)
+            for key, value in config.env_vars.items():
+                if key in current_env:
+                    print(f"Skipping existing env var: {key}")
+                    continue
+                self._write_env_var(scope, key, value)
+            print(f"Applied {len(config.env_vars)} environment variable(s) from project config")
+
+        # Apply PATH additions
+        if config.path_add:
+            current_paths = self._read_path(scope)
+            added = 0
+            for path in config.path_add:
+                # Resolve relative paths
+                if not os.path.isabs(path):
+                    project_dir = config_path.parent if hasattr(config, 'config_path') else Path.cwd()
+                    path = str((project_dir / path).resolve())
+                if path not in current_paths:
+                    current_paths.append(path)
+                    added += 1
+            if added:
+                self._write_path(scope, current_paths)
+                print(f"Added {added} PATH entries from project config")
+
+        # Apply profile if specified
+        if config.profile_name:
+            self._apply_profile(config.profile_name, scope)
+
+        return 0
+
+    def _apply_profile(self, profile_name: str, scope: str) -> int:
+        """Apply a saved profile."""
+        # Find and apply profile
+        profiles_dir = Path(os.environ.get("APPDATA", Path.home())) / "PathManager" / "profiles"
+        profile_file = profiles_dir / f"{profile_name}.json"
+        if profile_file.exists():
+            import json
+            with open(profile_file) as f:
+                profile = json.load(f)
+            self._write_path(scope, profile.get("paths", []))
+            for key, value in profile.get("env_vars", {}).items():
+                self._write_env_var(scope, key, value)
+            print(f"Applied profile: {profile_name}")
+            return 0
+        else:
+            print(f"Profile not found: {profile_name}")
+            return 1
 
     @staticmethod
     def is_admin() -> bool:
@@ -647,6 +740,176 @@ class PathManager:
         self._print_doctor_results(results)
         return 0
 
+    def doctor_fix(self, scope: str = "both", max_length: int = 2048, json_output: bool = False) -> Union[int, Dict]:
+        """Run diagnostics and automatically fix fixable issues."""
+        scopes_to_fix = ["user", "system"] if scope == "both" else [scope]
+        total_fixed = 0
+        results = {}
+
+        for s in scopes_to_fix:
+            if not self.is_admin() and s == "system":
+                msg = f"Skipping {s} scope: requires administrator privileges"
+                if json_output:
+                    results[s] = {"skipped": True, "reason": msg}
+                else:
+                    print(msg)
+                continue
+
+            paths = self._read_path(s)
+            original_count = len(paths)
+            fixed = 0
+            fixes_applied = []
+
+            # Fix 1: Remove empty entries
+            paths = [p for p in paths if p.strip()]
+            if len(paths) < original_count:
+                fixed += original_count - len(paths)
+                fixes_applied.append(f"Removed {original_count - len(paths)} empty entries")
+                original_count = len(paths)
+
+            # Fix 2: Remove duplicates (keep first occurrence)
+            seen = set()
+            deduped = []
+            for p in paths:
+                lower = p.lower()
+                if lower not in seen:
+                    seen.add(lower)
+                    deduped.append(p)
+            if len(deduped) < original_count:
+                fixed += original_count - len(deduped)
+                fixes_applied.append(f"Removed {original_count - len(deduped)} duplicate entries")
+                paths = deduped
+                original_count = len(paths)
+
+            # Fix 3: Remove missing directories
+            existing = [p for p in paths if Path(p).exists()]
+            if len(existing) < original_count:
+                fixed += original_count - len(existing)
+                fixes_applied.append(f"Removed {original_count - len(existing)} missing directories")
+                paths = existing
+
+            # Fix 4: Remove trailing semicolon (already handled by empty entry removal)
+            path_str = ";".join(paths)
+            if path_str.endswith(";"):
+                paths = [p for p in paths if p]
+                path_str = ";".join(paths)
+                fixed += 1
+                fixes_applied.append("Removed trailing semicolon")
+
+            if fixed > 0:
+                self._write_path(s, paths)
+                if json_output:
+                    results[s] = {"fixed": fixed, "fixes": fixes_applied, "remaining_entries": len(paths)}
+                else:
+                    print(f"Fixed {fixed} issue(s) in {s} scope")
+                total_fixed += fixed
+            else:
+                if json_output:
+                    results[s] = {"fixed": 0, "fixes": [], "remaining_entries": len(paths)}
+                else:
+                    print(f"No fixable issues in {s} scope")
+
+        if json_output:
+            results["total_fixed"] = total_fixed
+            return results
+        else:
+            print(f"Total fixed: {total_fixed}")
+            return 0
+
+    def get_app_paths(self, scope: str = "user") -> Dict[str, str]:
+        """Get App Paths from registry (per-application path overrides)."""
+        if scope == "user":
+            key_path = r"Software\Microsoft\Windows\CurrentVersion\App Paths"
+            hkey = winreg.HKEY_CURRENT_USER
+        else:
+            key_path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"
+            hkey = winreg.HKEY_LOCAL_MACHINE
+
+        app_paths = {}
+        try:
+            with winreg.OpenKey(hkey, key_path, 0, winreg.KEY_READ) as key:
+                i = 0
+                while True:
+                    try:
+                        subkey_name = winreg.EnumKey(key, i)
+                        with winreg.OpenKey(key, subkey_name, 0, winreg.KEY_READ) as subkey:
+                            path_val = winreg.QueryValueEx(subkey, "")[0]
+                            if path_val:
+                                app_paths[subkey_name] = path_val
+                    except OSError:
+                        break
+                    i += 1
+        except OSError:
+            pass
+        return app_paths
+
+    def get_known_folders(self) -> Dict[str, str]:
+        """Get Windows Known Folders via SHGetKnownFolderPath."""
+        known_folders = {}
+
+        # Common Known Folder GUIDs
+        folder_guids = {
+            "Desktop": "{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}",
+            "Documents": "{FDD39AD0-238F-46AF-ADB4-6C85480369C7}",
+            "Downloads": "{374DE290-123F-4565-9164-39C4925E467B}",
+            "Music": "{4BD8D571-6D19-48D3-BE97-422220080E43}",
+            "Pictures": "{33E28130-4E1E-4676-835A-98395C3BC3BB}",
+            "Videos": "{18989B1D-99B5-455B-841C-AB7C74E4DDFC}",
+            "AppData": "{FDD39AD0-238F-46AF-ADB4-6C85480369C7}",
+            "LocalAppData": "{F1B32785-6FBA-4FCF-9D55-7B8E7F157091}",
+            "ProgramFiles": "{905e63b6-c1bf-494e-b29c-65b732d3d21a}",
+            "ProgramFilesX86": "{7C5A4049-BFAE-429D-8FD9-06E1DB5B2F22}",
+            "System": "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}",
+            "Windows": "{F38BF404-1D43-42F2-9305-67DE0B28FC23}",
+            "ProgramData": "{62AB5D82-FDC1-4DC3-A9DD-070D1D495D97}",
+            "Public": "{DFDF76A2-C82A-4D63-906A-5644AC457385}",
+            "UserProfile": "{59031A47-3F72-44A7-89C5-5595FE6B30EE}",
+        }
+
+        # Use SHGetKnownFolderPath via ctypes
+        try:
+            from ctypes import windll, byref
+            from ctypes.wintypes import GUID, HRESULT
+
+            SHGetKnownFolderPath = windll.shell32.SHGetKnownFolderPath
+            SHGetKnownFolderPath.argtypes = [GUID, ctypes.c_ulong, ctypes.c_void_p, ctypes.POINTER(ctypes.c_wchar_p)]
+            SHGetKnownFolderPath.restype = HRESULT
+
+            def guid_from_string(guid_str: str) -> GUID:
+                g = GUID()
+                windll.ole32.CLSIDFromString(guid_str, byref(g))
+                return g
+
+            for name, guid_str in folder_guids.items():
+                try:
+                    guid = guid_from_string(guid_str)
+                    path_ptr = ctypes.c_wchar_p()
+                    hr = SHGetKnownFolderPath(guid, 0, None, byref(path_ptr))
+                    if hr == 0 and path_ptr.value:
+                        known_folders[name] = path_ptr.value
+                        windll.ole32.CoTaskMemFree(path_ptr)
+                except Exception:
+                    pass
+        except Exception:
+            # Fallback to environment variables
+            fallback = {
+                "Desktop": os.environ.get("USERPROFILE", "") + r"\Desktop",
+                "Documents": os.environ.get("USERPROFILE", "") + r"\Documents",
+                "Downloads": os.environ.get("USERPROFILE", "") + r"\Downloads",
+                "AppData": os.environ.get("APPDATA", ""),
+                "LocalAppData": os.environ.get("LOCALAPPDATA", ""),
+                "ProgramFiles": os.environ.get("ProgramFiles", ""),
+                "ProgramFilesX86": os.environ.get("ProgramFiles(x86)", ""),
+                "System": os.environ.get("SystemRoot", "") + r"\System32",
+                "Windows": os.environ.get("SystemRoot", ""),
+                "ProgramData": os.environ.get("ProgramData", ""),
+                "Public": os.environ.get("PUBLIC", ""),
+                "UserProfile": os.environ.get("USERPROFILE", ""),
+            }
+            known_folders.update({k: v for k, v in fallback.items() if v})
+
+        return known_folders
+
     def _print_doctor_results(self, results: dict) -> None:
         """Print doctor results in formatted table."""
         ui = get_ui()
@@ -1164,6 +1427,51 @@ class PathManager:
         print(f"Renamed {scope} environment variable: {actual_old} -> {new_name}")
         return 0
 
+    def load_env_file(self, env_file: Path, scope: str = "user", override: bool = False) -> int:
+        """Load environment variables from .env file."""
+        if not env_file.exists():
+            print(f"Environment file not found: {env_file}")
+            return 1
+
+        self.require_admin(scope)
+        try:
+            content = env_file.read_text(encoding="utf-8")
+        except OSError as e:
+            print(f"Error reading {env_file}: {e}")
+            return 1
+
+        env_vars = {}
+        for line in content.splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip().strip('"\'')
+            env_vars[key] = value
+
+        if not env_vars:
+            print("No valid environment variables found in file")
+            return 0
+
+        current_env = self._read_env_vars(scope)
+        added = 0
+        skipped = 0
+
+        for key, value in env_vars.items():
+            if key in current_env and not override:
+                skipped += 1
+                continue
+            self._write_env_var(scope, key, value)
+            added += 1
+
+        print(f"Loaded {added} environment variable(s) from {env_file} into {scope} scope")
+        if skipped:
+            print(f"Skipped {skipped} existing variable(s) (use --override to replace)")
+        return 0
+
     def diff_backups(self, backup_file1: Path, backup_file2: Path) -> int:
         """Compare two backup files and show differences."""
         try:
@@ -1232,3 +1540,179 @@ class PathManager:
 
         print(f"Summary: {len(added)} added, {len(removed)} removed, {len(common)} unchanged")
         return 1 if (added or removed) else 0
+
+    def export_config(self, output_path: Union[Path, str], scope: str = "both", format: str = "json", ui=None, json_output: bool = False) -> int:
+        output_path = Path(output_path)
+        """Export full configuration (PATH, env vars, profiles, App Paths) to file."""
+        config = {"version": "1.0", "scope": scope, "exported_at": datetime.now().isoformat()}
+
+        scopes = ["user", "system"] if scope == "both" else [scope]
+
+        for s in scopes:
+            key = "user" if s == "user" else "system"
+            config[key] = {}
+
+            # PATH entries
+            paths = self._read_path(s)
+            config[key]["path"] = paths
+
+            # Environment variables
+            env_vars = self._read_env_vars(s)
+            config[key]["env_vars"] = env_vars
+
+            # Profiles
+            profiles_dir = self._get_profiles_dir()
+            profiles_file = profiles_dir / "profiles.json"
+            if profiles_file.exists():
+                import json
+                with open(profiles_file) as f:
+                    all_profiles = json.load(f)
+                config[key]["profiles"] = {k: v for k, v in all_profiles.items() if v.get("scope") == s}
+
+            # App Paths
+            app_paths = self.get_app_paths(s)
+            config[key]["app_paths"] = app_paths
+
+        # Known folders (always same, but include for completeness)
+        known = self.get_known_folders()
+        config["known_folders"] = {name: str(path) for name, path in known.items()}
+
+        # Write output
+        if format == "json":
+            output_path.write_text(json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8")
+        elif format == "toml":
+            if tomli_w is None:
+                raise RuntimeError("tomli_w not installed. Run: pip install tomli_w")
+            output_path.write_text(tomli_w.dumps(config), encoding="utf-8")
+
+        if not json_output and ui:
+            ui.print_success(f"Configuration exported to {output_path} ({format})")
+        elif json_output:
+            print(json.dumps({"success": True, "file": str(output_path), "format": format}))
+        return 0
+
+    def import_config(self, input_path: Path, scope: str = "both", dry_run: bool = False, force: bool = False, ui=None, json_output: bool = False) -> int:
+        """Import configuration from file."""
+        if not input_path.exists():
+            if json_output:
+                print(json.dumps({"success": False, "error": f"File not found: {input_path}"}))
+            else:
+                if ui:
+                    ui.print_error(f"File not found: {input_path}")
+                else:
+                    print(f"Error: File not found: {input_path}")
+            return 1
+
+        # Load config
+        content = input_path.read_text(encoding="utf-8")
+        if input_path.suffix.lower() in [".toml", ".tml"]:
+            config = tomllib.loads(content)
+        else:
+            config = json.loads(content)
+
+        if config.get("version") != "1.0":
+            if json_output:
+                print(json.dumps({"success": False, "error": f"Unsupported config version: {config.get('version')}"}))
+            else:
+                if ui:
+                    ui.print_error(f"Unsupported config version: {config.get('version')}")
+                else:
+                    print(f"Error: Unsupported config version: {config.get('version')}")
+            return 1
+
+        scopes = ["user", "system"] if scope == "both" else [scope]
+        actions = []
+
+        for s in scopes:
+            key = "user" if s == "user" else "system"
+            if key not in config:
+                continue
+
+            scope_config = config[key]
+
+            # PATH entries
+            if "path" in scope_config:
+                current_paths = self._read_path(s)
+                new_paths = [p for p in scope_config["path"] if p not in current_paths]
+                if new_paths:
+                    actions.append(f"PATH ({s}): add {len(new_paths)} entries")
+                    if not dry_run:
+                        for path in new_paths:
+                            self.add_path(Path(path), s)
+
+            # Environment variables
+            if "env_vars" in scope_config:
+                current_env = self._read_env_vars(s)
+                new_env = {k: v for k, v in scope_config["env_vars"].items() if k not in current_env}
+                if new_env:
+                    actions.append(f"Env vars ({s}): add {len(new_env)} variables")
+                    if not dry_run:
+                        for name, value in new_env.items():
+                            self.set_env(name, value, s)
+
+            # Profiles
+            if "profiles" in scope_config:
+                new_profiles = list(scope_config["profiles"].keys())
+                if new_profiles:
+                    actions.append(f"Profiles ({s}): add {len(new_profiles)} profiles")
+                    if not dry_run:
+                        profiles_dir = self._get_profiles_dir()
+                        profiles_file = profiles_dir / "profiles.json"
+                        if profiles_file.exists():
+                            with open(profiles_file) as f:
+                                all_profiles = json.load(f)
+                        else:
+                            all_profiles = {}
+                        all_profiles.update(scope_config["profiles"])
+                        with open(profiles_file, "w") as f:
+                            json.dump(all_profiles, f, indent=2)
+
+            # App Paths
+            if "app_paths" in scope_config:
+                current_app_paths = self.get_app_paths(s)
+                new_app_paths = {
+                    k: v for k, v in scope_config["app_paths"].items()
+                    if k not in current_app_paths
+                }
+                if new_app_paths:
+                    actions.append(f"App Paths ({s}): add {len(new_app_paths)} entries")
+                    if not dry_run:
+                        for name, path in new_app_paths.items():
+                            self.add_app_path(name, path, s)
+
+        if dry_run:
+            if json_output:
+                print(json.dumps({"success": True, "dry_run": True, "actions": actions}))
+            else:
+                if ui:
+                    ui.print_info("Dry run - would perform:")
+                else:
+                    print("Dry run - would perform:")
+                for action in actions:
+                    print(f"  {action}")
+            return 0
+
+        if not force and actions:
+            if json_output:
+                print(json.dumps({"success": False, "error": "Confirmation required. Use --force to skip.", "actions": actions}))
+            else:
+                if ui:
+                    ui.print_warning("Import would perform:")
+                else:
+                    print("Import would perform:")
+                for action in actions:
+                    print(f"  {action}")
+                print()
+                confirm = input("Proceed? [y/N]: ")
+                if confirm.lower() != "y":
+                    if ui:
+                        ui.print_info("Import cancelled")
+                    else:
+                        print("Import cancelled")
+                    return 1
+
+        if not json_output and ui:
+            ui.print_success(f"Configuration imported from {input_path}")
+        elif json_output:
+            print(json.dumps({"success": True, "file": str(input_path), "actions": actions}))
+        return 0

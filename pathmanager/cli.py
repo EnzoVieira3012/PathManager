@@ -3,6 +3,7 @@
 import argparse
 import sys
 import json
+import winreg
 from pathlib import Path
 
 from .path_manager import PathManager, PathManagerError, AdminRequiredError
@@ -213,6 +214,39 @@ def create_parser() -> argparse.ArgumentParser:
         "--max-length", type=int, default=2048,
         help="Maximum PATH length warning threshold (default: 2048)"
     )
+    doctor_parser.add_argument(
+        "--fix", action="store_true",
+        help="Automatically fix issues where possible (remove missing dirs, duplicates, empty entries, trailing semicolon)"
+    )
+
+    # app-paths command
+    app_paths_parser = subparsers.add_parser("app-paths", help="Manage App Paths (per-application PATH overrides)")
+    app_paths_subparsers = app_paths_parser.add_subparsers(dest="app_paths_command", required=True)
+    app_paths_list_parser = app_paths_subparsers.add_parser("list", help="List all App Paths")
+    app_paths_list_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="Scope (default: user)"
+    )
+    app_paths_add_parser = app_paths_subparsers.add_parser("add", help="Add App Path")
+    app_paths_add_parser.add_argument("name", help="Application name (e.g., myapp.exe)")
+    app_paths_add_parser.add_argument("path", help="Path to executable")
+    app_paths_add_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="Scope (default: user)"
+    )
+    app_paths_del_parser = app_paths_subparsers.add_parser("delete", help="Delete App Path")
+    app_paths_del_parser.add_argument("name", help="Application name")
+    app_paths_del_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="Scope (default: user)"
+    )
+
+    # known-folders command
+    kf_parser = subparsers.add_parser("known-folders", help="List Windows Known Folders")
+    kf_parser.add_argument(
+        "--scope", choices=["user", "system", "all"], default="all",
+        help="Scope to show (default: all)"
+    )
 
     # env command group
     env_parser = subparsers.add_parser("env", help="Manage environment variables")
@@ -263,6 +297,125 @@ def create_parser() -> argparse.ArgumentParser:
         help="Environment scope (default: user)"
     )
 
+    # env load
+    env_load_parser = env_subparsers.add_parser("load", help="Load environment variables from .env file")
+    env_load_parser.add_argument("file", type=Path, nargs="?", default=Path.cwd() / ".env", help="Path to .env file (default: .env in current directory)")
+    env_load_parser.add_argument(
+        "--scope", choices=["user", "system"], default="user",
+        help="Environment scope (default: user)"
+    )
+    env_load_parser.add_argument(
+        "--override", action="store_true",
+        help="Override existing variables"
+    )
+
+    # env temp
+    env_temp_parser = env_subparsers.add_parser("temp", help="Set temporary environment variable for current session")
+    env_temp_parser.add_argument("name", help="Variable name")
+    env_temp_parser.add_argument("value", help="Variable value")
+
+    # completions command
+    completions_parser = subparsers.add_parser("completions", help="Generate shell completion scripts")
+    completions_parser.add_argument("shell", choices=["bash", "zsh", "powershell", "fish"], help="Target shell")
+
+    # config command group
+    config_parser = subparsers.add_parser("config", help="Import/export full configuration")
+    config_subparsers = config_parser.add_subparsers(dest="config_command", required=True)
+
+    # config export
+    config_export_parser = config_subparsers.add_parser("export", help="Export full configuration to file")
+    config_export_parser.add_argument(
+        "output", type=Path, help="Output file path (.json or .toml)"
+    )
+    config_export_parser.add_argument(
+        "--scope", choices=["user", "system", "both"], default="both",
+        help="Scope to export (default: both)"
+    )
+    config_export_parser.add_argument(
+        "--format", choices=["json", "toml"], default="json",
+        help="Output format (default: json)"
+    )
+
+    # config import
+    config_import_parser = config_subparsers.add_parser("import", help="Import configuration from file")
+    config_import_parser.add_argument(
+        "input", type=Path, help="Input file path (.json or .toml)"
+    )
+    config_import_parser.add_argument(
+        "--scope", choices=["user", "system", "both"], default="both",
+        help="Scope to import into (default: both)"
+    )
+    config_import_parser.add_argument(
+        "--dry-run", action="store_true",
+        help="Show what would be imported without applying"
+    )
+    config_import_parser.add_argument(
+        "--force", "-y", "--yes", action="store_true",
+        help="Skip confirmation prompt"
+    )
+
+    # project command group
+    project_parser = subparsers.add_parser("project", help="Manage project configurations")
+    project_subparsers = project_parser.add_subparsers(dest="project_command", required=True)
+
+    # project init
+    project_init_parser = project_subparsers.add_parser("init", help="Create pathmanager.toml in current directory")
+    project_init_parser.add_argument(
+        "--force", "-f", action="store_true",
+        help="Overwrite existing config"
+    )
+
+    # project trust
+    project_trust_parser = project_subparsers.add_parser("trust", help="Trust current project directory")
+    project_trust_parser.add_argument(
+        "path", nargs="?", type=Path, default=Path.cwd(),
+        help="Project directory (default: current)"
+    )
+
+    # project untrust
+    project_untrust_parser = project_subparsers.add_parser("untrust", help="Untrust current project directory")
+    project_untrust_parser.add_argument(
+        "path", nargs="?", type=Path, default=Path.cwd(),
+        help="Project directory (default: current)"
+    )
+
+    # project list-trusted
+    project_subparsers.add_parser("list-trusted", help="List all trusted project directories")
+
+    # project apply
+    project_apply_parser = project_subparsers.add_parser("apply", help="Apply project configuration to environment")
+    project_apply_parser.add_argument(
+        "config", type=Path, nargs="?", help="Path to pathmanager.toml (default: auto-find)"
+    )
+    project_apply_parser.add_argument(
+        "--scope", choices=["user", "system"], help="Override scope from config"
+    )
+    project_apply_parser.add_argument(
+        "--auto-trust", action="store_true",
+        help="Automatically trust the project if not trusted"
+    )
+
+    # project snapshot
+    project_snapshot_parser = project_subparsers.add_parser("snapshot", help="Create environment snapshot")
+    project_snapshot_parser.add_argument(
+        "output", type=Path, help="Output snapshot file"
+    )
+    project_snapshot_parser.add_argument(
+        "--scope", choices=["user", "system", "both"], default="both",
+        help="Scope to snapshot (default: both)"
+    )
+
+    # project diff
+    project_diff_parser = project_subparsers.add_parser("diff", help="Compare two snapshots")
+    project_diff_parser.add_argument("snapshot1", type=Path, help="First snapshot file")
+    project_diff_parser.add_argument("snapshot2", type=Path, help="Second snapshot file")
+
+    # project hook
+    project_hook_parser = project_subparsers.add_parser("hook", help="Generate shell hook for auto-loading")
+    project_hook_subparsers = project_hook_parser.add_subparsers(dest="hook_command", required=True)
+    project_hook_subparsers.add_parser("install", help="Print shell hook installation instructions")
+    project_hook_subparsers.add_parser("generate", help="Generate shell hook script")
+
     return parser
 
 
@@ -279,6 +432,87 @@ def get_color_config(args) -> ColorConfig:
 def print_json_result(ui: UI, data: dict) -> None:
     """Print JSON result to stdout."""
     ui.print_json(data)
+
+
+def print_hook_install() -> None:
+    """Print shell hook installation instructions."""
+    print("""# PathManager Shell Hook Installation
+# Add this to your shell profile to auto-load project environments
+
+# PowerShell (add to $PROFILE):
+function Enter-PathManagerProject {
+    $config = Get-ChildItem -Path . -Recurse -Filter pathmanager.toml -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($config) {
+        $projectDir = $config.DirectoryName
+        if (pathmanager project trust $projectDir) {
+            Write-Host "PathManager: Trusted $projectDir"
+        }
+    }
+}
+Register-EngineEvent -SourceIdentifier "PowerShell.OnPrompt" -Action { Enter-PathManagerProject } | Out-Null
+
+# Or simpler - add to prompt function:
+function prompt {
+    $config = Get-ChildItem -Path . -Recurse -Filter pathmanager.toml -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($config -and -not (Test-Path "$env:APPDATA\\PathManager\\trusted\\*")) {
+        # Check if this project is trusted
+    }
+    # ... your existing prompt
+}
+
+# CMD (create a batch file and add to AutoRun):
+@echo off
+for /r %%f in (pathmanager.toml) do (
+    pathmanager project trust "%%~dpf"
+    goto :done
+)
+:done
+
+# Bash (add to .bashrc/.zshrc):
+pathmanager_cd() {
+    builtin cd "$@"
+    local config=$(find . -name "pathmanager.toml" -type f 2>/dev/null | head -1)
+    if [[ -n "$config" ]]; then
+        local project_dir=$(dirname "$config")
+        if pathmanager project trust "$project_dir" 2>/dev/null; then
+            echo "PathManager: Trusted $project_dir"
+        fi
+    fi
+}
+alias cd=pathmanager_cd
+""")
+
+
+def print_hook_generate() -> None:
+    """Generate shell hook script."""
+    print("""#!/bin/bash
+# PathManager auto-load hook for bash/zsh
+# Source this file in your shell profile: source /path/to/pathmanager_hook.sh
+
+pathmanager_auto_load() {
+    local config
+    config=$(find "$PWD" -name "pathmanager.toml" -type f 2>/dev/null | head -1)
+    if [[ -n "$config" ]]; then
+        local project_dir
+        project_dir=$(dirname "$config")
+        if pathmanager project trust "$project_dir" 2>/dev/null; then
+            echo "PathManager: Trusted $project_dir"
+        fi
+    fi
+}
+
+# Hook into cd
+if [[ -n "$ZSH_VERSION" ]]; then
+    autoload -Uz add-zsh-hook
+    add-zsh-hook chpwd pathmanager_auto_load
+else
+    # bash
+    PROMPT_COMMAND="pathmanager_auto_load; $PROMPT_COMMAND"
+fi
+
+# Initial load
+pathmanager_auto_load
+""")
 
 
 def run_interactive_mode() -> int:
@@ -588,12 +822,79 @@ def main() -> int:
                 return 1
 
         elif args.command == "doctor":
+            if args.fix:
+                return pm.doctor_fix(args.scope, args.max_length, args.json)
             if args.json:
                 return pm.doctor(args.scope, args.max_length, args.json)
             else:
                 results = pm.doctor(args.scope, args.max_length, True)
                 ui.print_doctor_report(results)
                 return 0
+
+        elif args.command == "app-paths":
+            if args.app_paths_command == "list":
+                app_paths = pm.get_app_paths(args.scope if hasattr(args, 'scope') else "user")
+                if args.json:
+                    print_json_result(ui, {"app_paths": app_paths})
+                else:
+                    if not app_paths:
+                        ui.print_info(f"No App Paths in {args.scope} scope")
+                    else:
+                        for name, path in sorted(app_paths.items()):
+                            ui.print_info(f"  {name} -> {path}")
+                return 0
+
+            elif args.app_paths_command == "add":
+                if not pm.is_admin() and args.scope == "system":
+                    ui.print_error("System scope requires administrator privileges")
+                    return 1
+                try:
+                    if args.scope == "user":
+                        key_path = r"Software\Microsoft\Windows\CurrentVersion\App Paths"
+                        hkey = winreg.HKEY_CURRENT_USER
+                    else:
+                        key_path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"
+                        hkey = winreg.HKEY_LOCAL_MACHINE
+
+                    with winreg.CreateKey(hkey, key_path) as key:
+                        with winreg.CreateKey(key, args.name) as subkey:
+                            winreg.SetValueEx(subkey, "", 0, winreg.REG_SZ, args.path)
+                    ui.print_success(f"Added App Path: {args.name} -> {args.path}")
+                    return 0
+                except Exception as e:
+                    ui.print_error(f"Failed to add App Path: {e}")
+                    return 1
+
+            elif args.app_paths_command == "delete":
+                if not pm.is_admin() and args.scope == "system":
+                    ui.print_error("System scope requires administrator privileges")
+                    return 1
+                try:
+                    if args.scope == "user":
+                        key_path = r"Software\Microsoft\Windows\CurrentVersion\App Paths"
+                        hkey = winreg.HKEY_CURRENT_USER
+                    else:
+                        key_path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"
+                        hkey = winreg.HKEY_LOCAL_MACHINE
+
+                    winreg.DeleteKey(hkey, f"{key_path}\\{args.name}")
+                    ui.print_success(f"Deleted App Path: {args.name}")
+                    return 0
+                except FileNotFoundError:
+                    ui.print_error(f"App Path not found: {args.name}")
+                    return 1
+                except Exception as e:
+                    ui.print_error(f"Failed to delete App Path: {e}")
+                    return 1
+
+        elif args.command == "known-folders":
+            kf = pm.get_known_folders()
+            if args.json:
+                print_json_result(ui, {"known_folders": kf})
+            else:
+                for name, path in sorted(kf.items()):
+                    ui.print_info(f"  {name}: {path}")
+            return 0
 
         elif args.command == "contains":
             paths = pm._read_path(args.scope)
@@ -732,6 +1033,114 @@ def main() -> int:
                 if args.json:
                     print_json_result(ui, {"success": result == 0, "old_name": args.old_name, "new_name": args.new_name, "scope": args.scope})
                 return result
+
+            elif args.env_command == "load":
+                result = pm.load_env_file(args.file, args.scope, args.override)
+                if args.json:
+                    print_json_result(ui, {"success": result == 0, "file": str(args.file), "scope": args.scope})
+                return result
+
+            elif args.env_command == "temp":
+                import os
+                os.environ[args.name] = args.value
+                ui.print_success(f"Set temporary env: {args.name}={args.value}")
+                return 0
+
+        elif args.command == "project":
+            from pathmanager.project import ProjectConfigManager, EnvironmentSnapshot
+            config_manager = ProjectConfigManager()
+
+            if args.project_command == "init":
+                config_path = Path.cwd() / ProjectConfigManager.CONFIG_FILENAME
+                if config_path.exists() and not args.force:
+                    ui.print_error(f"Config already exists: {config_path}")
+                    return 1
+                config_manager.create_default_config(config_path)
+                ui.print_success(f"Created {config_path}")
+                return 0
+
+            elif args.project_command == "trust":
+                if config_manager.is_trusted(args.path):
+                    ui.print_warning(f"Already trusted: {args.path}")
+                    return 0
+                config_manager.trust(args.path)
+                ui.print_success(f"Trusted: {args.path}")
+                return 0
+
+            elif args.project_command == "untrust":
+                if config_manager.untrust(args.path):
+                    ui.print_success(f"Untrusted: {args.path}")
+                else:
+                    ui.print_warning(f"Not trusted: {args.path}")
+                return 0
+
+            elif args.project_command == "list-trusted":
+                trusted = config_manager.list_trusted()
+                if args.json:
+                    print_json_result(ui, {"trusted": [str(p) for p in trusted]})
+                else:
+                    if not trusted:
+                        ui.print_info("No trusted projects")
+                    else:
+                        for p in trusted:
+                            ui.print_info(f"  {p}")
+                return 0
+
+            elif args.project_command == "snapshot":
+                snapshot = EnvironmentSnapshot(pm)
+                snap = snapshot.create(args.scope)
+                snapshot.save(snap, args.output)
+                ui.print_success(f"Snapshot saved to {args.output}")
+                return 0
+
+            elif args.project_command == "diff":
+                snapshot = EnvironmentSnapshot(pm)
+                snap1 = snapshot.load(args.snapshot1)
+                snap2 = snapshot.load(args.snapshot2)
+                diff = snapshot.compare(snap1, snap2)
+                if args.json:
+                    print_json_result(ui, diff)
+                else:
+                    print(snapshot.format_diff(diff))
+                return 0
+
+            elif args.project_command == "apply":
+                config_path = args.config
+                if config_path is None:
+                    config_path = pm.find_project_config()
+                    if config_path is None:
+                        ui.print_error("No pathmanager.toml found in current or parent directories")
+                        return 1
+                else:
+                    config_path = config_path.resolve()
+
+                config = pm.load_project_config(config_path)
+                result = pm.apply_project_config(config, config_path, args.scope, args.auto_trust)
+                if args.json:
+                    print_json_result(ui, {"success": result == 0, "config": str(config_path)})
+                return result
+
+            elif args.project_command == "hook":
+                if args.hook_command == "install":
+                    print_hook_install()
+                    return 0
+                elif args.hook_command == "generate":
+                    print_hook_generate()
+                    return 0
+
+        elif args.command == "completions":
+            from pathmanager.completions import generate_completion
+            shell = args.shell
+            script = generate_completion(shell)
+            print(script)
+            return 0
+
+        elif args.command == "config":
+            pm = PathManager()
+            if args.config_command == "export":
+                return pm.export_config(args.output, args.scope, args.format, ui, args.json)
+            elif args.config_command == "import":
+                return pm.import_config(args.input, args.scope, args.dry_run, args.force, ui, args.json)
 
     except AdminRequiredError as e:
         if args.json:

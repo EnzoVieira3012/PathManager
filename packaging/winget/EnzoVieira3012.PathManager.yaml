@@ -1,0 +1,100 @@
+PackageIdentifier: EnzoVieira3012.PathManager
+PackageVersion: 1.0.0
+PackageName: PathManager
+Publisher: EnzoVieira3012
+License: MIT License
+LicenseUrl: https://github.com/EnzoVieira3012/PathManager/blob/main/LICENSE
+Copyright: Copyright (c) 2024 EnzoVieira3012
+CopyrightUrl: https://github.com/EnzoVieira3012/PathManager
+ShortDescription: Windows PATH Environment Manager CLI
+Description: |
+  PathManager is a command-line tool for managing Windows PATH environment variables
+  and system/user environment variables. It provides a comprehensive set of commands
+  for listing, adding, removing, backing up, restoring, and diagnosing PATH entries.
+
+  Features:
+  - PATH management: list, add, remove, check, sort, clear, deduplicate
+  - Backup & restore: backup PATH to JSON, restore from backup, diff backups
+  - Diagnostics: doctor command with 8 health checks, auto-fix with --fix
+  - Environment variables: full CRUD for user/system env vars, .env file support
+  - Project environments: pathmanager.toml config, trust model, shell hooks, snapshots
+  - App Paths: per-application PATH overrides management
+  - Known Folders: list Windows Known Folders via SHGetKnownFolderPath
+  - Profiles: save/load named PATH profiles
+  - History: undo/redo and history tracking
+  - Interactive TUI mode
+  - JSON output for automation
+  - Standalone EXE (no Python required)
+
+Moniker: pathmanager
+Tags:
+  - windows
+  - path
+  - environment
+  - cli
+  - developer-tools
+  - path-management
+  - system-administration
+
+Agreements: "{}"
+ReleaseNotes: |
+  v1.0.0 - Initial release
+  - Full PATH management (list, add, remove, backup, restore, diff, undo, history)
+  - Environment variable CRUD operations
+  - Project environments with trust model and shell hooks
+  - App Paths management
+  - Known Folders listing
+  - Doctor diagnostics with auto-fix
+  - Interactive TUI mode
+  - Standalone EXE distribution
+ReleaseNotesUrl: https://github.com/EnzoVieira3012/PathManager/releases/tag/v1.0.0
+PurchaseUrl: ""
+InstallationNotes: "Requires Windows 10/11. Administrator privileges needed for system scope operations."
+Documentations:
+  - DocumentLabel: "GitHub Repository"
+    DocumentUrl: "https://github.com/EnzoVieira3012/PathManager"
+  - DocumentLabel: "Documentation"
+    DocumentUrl: "https://github.com/EnzoVieira3012/PathManager/blob/main/README.md"
+  - DocumentLabel: "Changelog"
+    DocumentUrl: "https://github.com/EnzoVieira3012/PathManager/blob/main/CHANGELOG.md"
+Icons:
+  - IconUrl: "https://github.com/EnzoVieira3012/PathManager/raw/main/assets/icon.png"
+    IconFileType: "png"
+    IconResolution: "256x256"
+    IconTheme: "light"
+  - IconUrl: "https://github.com/EnzoVieira3012/PathManager/raw/main/assets/icon.png"
+    IconFileType: "png"
+    IconResolution: "256x256"
+    IconTheme: "dark"
+
+Installers:
+  - Architecture: x64
+    InstallerType: exe
+    InstallerUrl: https://github.com/EnzoVieira3012/PathManager/releases/download/v1.0.0/pathmanager.exe
+    InstallerSha256: "REPLACE_WITH_ACTUAL_SHA256"
+    InstallerSwitches:
+      Silent: /S
+      SilentWithProgress: /S
+      Custom: /S
+    Scope: machine
+    InstallerLocale: en-US
+    ExpectedReturnCodes:
+      - 0
+      - 3010
+
+  - Architecture: x86
+    InstallerType: exe
+    InstallerUrl: https://github.com/EnzoVieira3012/PathManager/releases/download/v1.0.0/pathmanager-x86.exe
+    InstallerSha256: "REPLACE_WITH_ACTUAL_SHA256"
+    InstallerSwitches:
+      Silent: /S
+      SilentWithProgress: /S
+      Custom: /S
+    Scope: machine
+    InstallerLocale: en-US
+    ExpectedReturnCodes:
+      - 0
+      - 3010
+
+ManifestType: singleton
+ManifestVersion: 1.6.0

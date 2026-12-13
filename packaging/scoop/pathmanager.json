@@ -1,0 +1,40 @@
+{
+  "version": "1.0.0",
+  "description": "Windows PATH Environment Manager CLI",
+  "homepage": "https://github.com/EnzoVieira3012/PathManager",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/EnzoVieira3012/PathManager/releases/download/v1.0.0/pathmanager.exe",
+      "hash": "REPLACE_WITH_ACTUAL_SHA256",
+      "bin": "pathmanager.exe"
+    },
+    "32bit": {
+      "url": "https://github.com/EnzoVieira3012/PathManager/releases/download/v1.0.0/pathmanager-x86.exe",
+      "hash": "REPLACE_WITH_ACTUAL_SHA256",
+      "bin": ["pathmanager-x86.exe", "pathmanager.exe"]
+    }
+  },
+  "checkver": {
+    "github": "https://github.com/EnzoVieira3012/PathManager",
+    "regex": "releases/tag/v([\\d.]+)"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/EnzoVieira3012/PathManager/releases/download/v$version/pathmanager.exe"
+      },
+      "32bit": {
+        "url": "https://github.com/EnzoVieira3012/PathManager/releases/download/v$version/pathmanager-x86.exe"
+      }
+    },
+    "hash": {
+      "url": "$baseurl/SHA256SUMS"
+    }
+  },
+  "notes": [
+    "Requires Windows 10/11.",
+    "Administrator privileges needed for system scope operations.",
+    "Run 'pathmanager --help' for usage information."
+  ]
+}

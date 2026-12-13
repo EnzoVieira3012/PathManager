@@ -88,10 +88,13 @@ Summary: 7 OK  |  1 WARN  |  0 ERROR
 | Category | Capabilities |
 |----------|--------------|
 | **PATH Management** | List, add, remove, check, find duplicates, sort, clear invalid |
-| **Environment Variables** | Full CRUD: list, get, set, delete, rename |
+| **Environment Variables** | Full CRUD: list, get, set, delete, rename, load from .env, temp vars |
 | **Safety & Validation** | Backup/restore with SHA-256, undo, history, diff |
 | **Profiles** | Named configurations: save, load, list, delete |
 | **Diagnostics** | `doctor` — 8 health checks per scope |
+| **Project Environments** | Project configs, trust model, shell hooks, snapshots, env snapshots |
+| **Advanced Windows** | App Paths, Known Folders, doctor --fix auto-repair |
+| **Distribution** | Standalone EXE, shell completions (bash/zsh/fish/PowerShell), winget/Scoop, code signing |
 | **Interactive Mode** | Menu-driven TUI for non-technical users |
 | **Automation** | `--json` output, `--yes` flags, exit codes |
 
@@ -219,6 +222,26 @@ pathmanager --interactive
 | Command | Description | Example |
 |---------|-------------|---------|
 | `doctor [--scope] [--max-length N]` | Run 8 health checks per scope | `pathmanager doctor --max-length 4096` |
+| `doctor --fix [--scope] [--max-length N]` | Auto-repair fixable PATH issues | `pathmanager doctor --fix` |
+
+**Doctor Checks:**
+
+| Check | Description | Severity |
+|-------|-------------|----------|
+| `path_length` | Total PATH length vs threshold | ERROR > max, WARN > 80% |
+| `missing_directories` | Directories that don't exist | WARN |
+| `duplicates` | Case-insensitive duplicate entries | WARN |
+| `empty_entries` | Empty PATH entries | WARN |
+| `trailing_semicolon` | PATH ends with semicolon | WARN |
+| `relative_paths` | Non-absolute PATH entries | WARN |
+| `unexpanded_variables` | Unresolved `%VAR%` references | WARN |
+| `long_entries` | Individual entries > 260 chars | WARN |
+
+**Doctor Fixes (with `--fix`):**
+1. Remove empty PATH entries
+2. Remove duplicate entries (case-insensitive, keeps first)
+3. Remove missing directories
+4. Remove trailing semicolon
 
 **Doctor Checks:**
 
@@ -233,7 +256,141 @@ pathmanager --interactive
 | `unexpanded_variables` | Unresolved `%VAR%` references | WARN |
 | `long_entries` | Individual entries \> 260 chars | WARN |
 
+### Project Environment Commands
+
+| Command | Description | Example |
+|---------|-------------|---------|
+| `project init [--force]` | Create `pathmanager.toml` in current directory | `pathmanager project init` |
+| `project trust [path]` | Trust project directory for auto-load | `pathmanager project trust` |
+| `project untrust [path]` | Untrust project directory | `pathmanager project untrust` |
+| `project list-trusted` | List all trusted projects | `pathmanager project list-trusted` |
+| `project apply [config] [--scope] [--auto-trust]` | Apply project config to environment | `pathmanager project apply --auto-trust` |
+| `project snapshot <file> [--scope]` | Create environment snapshot | `pathmanager project snapshot snap.json` |
+| `project diff <file1> <file2>` | Compare two snapshots | `pathmanager project diff a.json b.json` |
+| `project hook install` | Print shell hook installation instructions | `pathmanager project hook install` |
+| `project hook generate` | Generate shell hook script | `pathmanager project hook generate` |
+
+### Project Configuration (`pathmanager.toml`)
+
+Create a `pathmanager.toml` in your project root to define project-specific settings:
+
+```toml
+[profile]
+# Profile to auto-load (must exist in PathManager profiles)
+# name = "dev"
+# Scope: "user" or "system"
+scope = "user"
+# Auto-load when entering project directory (requires trust)
+auto_load = false
+
+[env]
+# Environment variables to set when loading this project
+MY_VAR = "value"
+ANOTHER_VAR = "another_value"
+
+[paths]
+# Additional PATH entries to add (relative paths resolved from project root)
+add = [
+    "./venv/Scripts",
+    "./node_modules/.bin",
+]
+```
+
+**Trust Model:** For security, project auto-load requires explicit trust. Run `pathmanager project trust` in the project directory, or use `--auto-trust` with `apply`.
+
+### Shell Hooks (Auto-load on Directory Change)
+
+Enable automatic project environment loading when changing directories:
+
+```bash
+# Bash/Zsh - add to .bashrc or .zshrc
+source <(pathmanager project hook generate)
+
+# Or print installation instructions
+pathmanager project hook install
+```
+
+The hook detects `pathmanager.toml` in the current or parent directories and auto-trusts/applies the project configuration.
+
+### Environment Variable Commands (Extended)
+
+| Command | Description | Example |
+|---------|-------------|---------|
+| `env load [file] [--scope] [--override]` | Load variables from `.env` file | `pathmanager env load .env --override` |
+| `env temp <name> <value>` | Set temporary variable (current session) | `pathmanager env temp MY_VAR value` |
+
+### Advanced Windows Features
+
+| Command | Description | Example |
+|---------|-------------|---------|
+| `app-paths list [--scope]` | List App Paths (per-app PATH overrides) | `pathmanager app-paths list --scope user` |
+| `app-paths add <name> <path> [--scope]` | Add App Path for an application | `pathmanager app-paths add myapp.exe "C:\Tools\myapp.exe"` |
+| `app-paths delete <name> [--scope]` | Delete an App Path | `pathmanager app-paths delete myapp.exe` |
+| `known-folders [--scope]` | List Windows Known Folders | `pathmanager known-folders --scope all` |
+
+**App Paths** allow per-application PATH overrides via `HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths` (user) or `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths` (system). Windows uses these when launching executables by name without full path.
+
+**Known Folders** are Windows standard folders (Desktop, Documents, Downloads, AppData, ProgramFiles, etc.) retrieved via `SHGetKnownFolderPath` API.
+
+### Configuration Import/Export
+
+| Command | Description | Example |
+|---------|-------------|---------|
+| `config export <file> [--scope] [--format]` | Export full configuration to JSON/TOML | `pathmanager config export config.json --scope user --format json` |
+| `config import <file> [--scope] [--dry-run] [--force]` | Import configuration from file | `pathmanager config import config.json --dry-run` |
+
+**Config Export Options:**
+- `--scope user|system|both` - Scope to export (default: both)
+- `--format json|toml` - Output format (default: json)
+
+**Config Import Options:**
+- `--scope user|system|both` - Scope to import into (default: both)
+- `--dry-run` - Show what would be imported without applying
+- `--force`, `-y`, `--yes` - Skip confirmation prompt
+
+**Exported configuration includes:**
+- PATH entries (per scope)
+- Environment variables (per scope)
+- Profiles (per scope)
+- App Paths (per scope)
+- Known Folders (system-wide)
+
+**Examples:**
+```bash
+# Export user scope as JSON
+pathmanager config export user_config.json --scope user --format json
+
+# Export both scopes as TOML
+pathmanager config export full_config.toml --scope both --format toml
+
+# Dry-run import to see what would change
+pathmanager config import config.json --dry-run
+
+# Import with confirmation skipped
+pathmanager config import config.json --force
+```
+
+### Distribution
+
+| Command | Description | Example |
+|---------|-------------|---------|
+| `completions bash` | Generate bash completion script | `pathmanager completions bash > pathmanager.bash` |
+| `completions zsh` | Generate zsh completion script | `pathmanager completions zsh > _pathmanager` |
+| `completions powershell` | Generate PowerShell completion script | `pathmanager completions powershell > pathmanager.ps1` |
+| `completions fish` | Generate fish completion script | `pathmanager completions fish > pathmanager.fish` |
+
+**Standalone EXE:** Build with `python build_exe.py` (requires `pyinstaller` via `pip install "pathmanager[build]"`). Produces ~32 MB single-file executable.
+
+**Shell Completions:** Generated scripts support tab completion for all commands, subcommands, and flags.
+
+**Package Managers:**
+- **winget:** `winget install EnzoVieira3012.PathManager` (manifest in `packaging/winget/`)
+- **Scoop:** `scoop install pathmanager` (manifest in `packaging/scoop/`)
+
+**Code Signing:** SignTool wrapper in `packaging/signtool.ps1` supports timestamping and SHA-256 certificates.
+
 ---
+
 
 ## Exit Codes
 

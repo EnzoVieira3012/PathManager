@@ -452,7 +452,150 @@ pathmanager doctor [--scope user|system|both] [--max-length N] [--json]
 - `0` = All OK
 - `1` = Warnings or errors found
 
+### `pathmanager doctor --fix`
+
+Auto-repair fixable PATH issues.
+
+```bash
+pathmanager doctor --fix [--scope user|system|both] [--max-length N] [--json]
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--scope` | `both` | Fix scope |
+| `--max-length` | 2048 | PATH length warning threshold |
+
+**Fixes applied:**
+1. Remove empty PATH entries
+2. Remove duplicate entries (case-insensitive, keeps first)
+3. Remove missing directories
+4. Remove trailing semicolon
+
+**Output (success):**
+```
+✓ Fixed 3 issue(s) in user scope
+✓ Fixed 1 issue(s) in system scope
+Total fixed: 4
+```
+
+**Exit codes:**
+- `0` = Fixes applied or no issues found
+- `1` = Error (e.g., admin required for system)
+
 ---
+
+## Advanced Windows Features
+
+### `pathmanager app-paths list`
+
+List App Paths (per-application PATH overrides).
+
+```bash
+pathmanager app-paths list [--scope user|system] [--json]
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--scope` | `user` | Registry scope |
+
+**Output (default):**
+```
+ App Paths (user scope):
+  myapp.exe -> C:\Tools\myapp.exe
+  another.exe -> C:\Program Files\Another\another.exe
+```
+
+---
+
+### `pathmanager app-paths add`
+
+Add App Path for an application.
+
+```bash
+pathmanager app-paths add <name> <path> [--scope user|system] [--yes] [--json]
+```
+
+| Argument | Description |
+|----------|-------------|
+| `<name>` | Application name (e.g., `myapp.exe`) |
+| `<path>` | Full path to executable |
+| `--scope` | `user` or `system` (default: `user`) |
+
+**Examples:**
+```bash
+pathmanager app-paths add myapp.exe "C:\Tools\myapp.exe"
+pathmanager app-paths add code.exe "C:\Program Files\VS Code\Code.exe" --scope system
+```
+
+**Output:**
+```
+✓ Added App Path: myapp.exe -> C:\Tools\myapp.exe
+```
+
+> **Note**: `--scope system` requires Administrator privileges.
+
+---
+
+### `pathmanager app-paths delete`
+
+Delete an App Path.
+
+```bash
+pathmanager app-paths delete <name> [--scope user|system] [--yes] [--json]
+```
+
+| Argument | Description |
+|----------|-------------|
+| `<name>` | Application name to remove |
+| `--scope` | `user` or `system` (default: `user`) |
+
+**Output:**
+```
+✓ Deleted App Path: myapp.exe
+```
+
+---
+
+### `pathmanager known-folders`
+
+List Windows Known Folders (SHGetKnownFolderPath).
+
+```bash
+pathmanager known-folders [--scope user|system|all] [--json]
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--scope` | `all` | Filter: `user`, `system`, or `all` |
+
+**Output (default):**
+```
+ Known Folders:
+  Desktop: C:\Users\user\Desktop
+  Documents: C:\Users\user\Documents
+  Downloads: C:\Users\user\Downloads
+  AppData: C:\Users\user\AppData\Roaming
+  LocalAppData: C:\Users\user\AppData\Local
+  ProgramFiles: C:\Program Files
+  ProgramFilesX86: C:\Program Files (x86)
+  System32: C:\Windows\System32
+  Windows: C:\Windows
+```
+
+**JSON Output:**
+```json
+{
+  "known_folders": {
+    "Desktop": "C:\\Users\\user\\Desktop",
+    "Documents": "C:\\Users\\user\\Documents",
+    ...
+  }
+}
+```
+
+---
+
+## Interactive Mode
 
 ## Interactive Mode
 
@@ -472,3 +615,188 @@ Launches menu-driven TUI. Also available by double-clicking `pathmanager.bat`.
 6. Show history
 7. Manage profiles
 8. Exit
+
+---
+
+## Shell Completions
+
+Generate shell completion scripts for tab completion.
+
+```bash
+pathmanager completions bash|zsh|powershell|fish
+```
+
+**Examples:**
+```bash
+# Bash
+pathmanager completions bash > ~/.local/share/bash-completion/completions/pathmanager
+
+# Zsh
+pathmanager completions zsh > ~/.zsh/completions/_pathmanager
+
+# PowerShell
+pathmanager completions powershell > pathmanager.ps1
+# Then: . ./pathmanager.ps1
+
+# Fish
+pathmanager completions fish > ~/.config/fish/completions/pathmanager.fish
+```
+
+**Installation per shell:**
+- **bash**: Source the script in `.bashrc` or place in `/etc/bash_completion.d/`
+- **zsh**: Add to `$fpath` and run `compinit`
+- **PowerShell**: Dot-source the script or add to profile
+- **fish**: Place in `~/.config/fish/completions/`
+
+---
+
+## Standalone EXE (Distribution)
+
+Build a standalone Windows executable (~32 MB, no Python required).
+
+**Requirements:**
+```bash
+pip install "pathmanager[build]"  # Installs pyinstaller
+```
+
+**Build:**
+```bash
+python build_exe.py
+```
+
+**Output:** `dist/pathmanager.exe`
+
+**Features:**
+- Single-file executable (no dependencies)
+- Runs on clean Windows without Python
+- All CLI commands available
+- Shell completions work when EXE in PATH
+
+**Package Managers:**
+```bash
+# winget (Windows Package Manager)
+winget install EnzoVieira3012.PathManager
+
+# Scoop
+scoop install pathmanager
+```
+
+---
+
+## Configuration Import/Export
+
+### `pathmanager config export`
+
+Export full configuration (PATH, environment variables, profiles, App Paths, known folders) to JSON or TOML file.
+
+```bash
+pathmanager config export <output> [--scope user|system|both] [--format json|toml]
+```
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `<output>` | Output file path (.json or .toml) | required |
+| `--scope` | Scope to export: `user`, `system`, or `both` | `both` |
+| `--format` | Output format: `json` or `toml` | `json` |
+
+**Examples:**
+```bash
+# Export user scope as JSON
+pathmanager config export user_config.json --scope user --format json
+
+# Export both scopes as TOML
+pathmanager config export full_config.toml --scope both --format toml
+```
+
+**Exported data includes:**
+- PATH entries (per scope)
+- Environment variables (per scope)
+- Profiles (per scope)
+- App Paths (per scope)
+- Known Folders (system-wide)
+
+**Output (JSON):**
+```json
+{
+  "version": "1.0",
+  "scope": "both",
+  "exported_at": "2026-12-13T00:52:19.735140",
+  "user": {
+    "path": [],
+    "env_vars": {
+      "TEMP": "%USERPROFILE%\\AppData\\Local\\Temp",
+      "TEST_VAR": "test_value"
+    },
+    "app_paths": {
+      "code.exe": "C:\\Users\\enzov\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe"
+    },
+    "profiles": {
+      "dev": { "scope": "user", "paths": ["C:\\Dev\\Tools"] }
+    }
+  },
+  "known_folders": {
+    "Desktop": "C:\\Users\\enzov\\Desktop",
+    "Documents": "C:\\Users\\enzov\\Documents",
+    ...
+  }
+}
+```
+
+### `pathmanager config import`
+
+Import configuration from JSON or TOML file into the registry.
+
+```bash
+pathmanager config import <input> [--scope user|system|both] [--dry-run] [--force]
+```
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `<input>` | Input file path (.json or .toml) | required |
+| `--scope` | Scope to import into: `user`, `system`, or `both` | `both` |
+| `--dry-run` | Show what would be imported without applying | off |
+| `--force`, `-y`, `--yes` | Skip confirmation prompt | off |
+
+**Examples:**
+```bash
+# Dry-run import to see what would change
+pathmanager config import config.json --dry-run
+
+# Import with confirmation skipped
+pathmanager config import config.json --force
+
+# Import only user scope
+pathmanager config import config.json --scope user
+```
+
+**Dry-run output:**
+```
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Dry run - would perform:                                                     │
+├──────────────────────────────────────────────────────────────────────────────┤
+│ PATH (user): add 3 entries                                                   │
+│ Env vars (user): add 2 variables                                             │
+│ App Paths (user): add 5 entries                                              │
+│ Profiles (user): add 2 profiles                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+---
+
+## Code Signing
+
+SignTool wrapper for Authenticode signing with timestamping.
+
+```powershell
+.\packaging\signtool.ps1 -Path dist\pathmanager.exe -CertThumbprint <THUMBPRINT> -TimestampUrl "http://timestamp.digicert.com"
+```
+
+**Options:**
+- `-Path` - Executable to sign
+- `-CertThumbprint` - SHA-1 thumbprint of code signing certificate
+- `-TimestampUrl` - RFC 3161 timestamp server (default: DigiCert)
+- `-HashAlgorithm` - SHA-256 (default)
+- `-Description` - "PathManager" (default)
+- `-DescriptionUrl` - Project URL (default: GitHub repo)
+
+The release workflow (`.github/workflows/release.yml`) automates signing on tagged releases.

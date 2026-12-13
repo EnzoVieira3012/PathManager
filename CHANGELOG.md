@@ -8,7 +8,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Phase 5.4 PyPI Publish**: Trusted publishing via OIDC, automated release workflow, GitHub Releases
+- **Phase 7 Config Import/Export**:
+  - `config export <file> [--scope user|system|both] [--format json|toml]` - Export full configuration to JSON/TOML
+  - `config import <file> [--scope user|system|both] [--dry-run] [--force]` - Import configuration with dry-run and force options
+  - `PathManager.export_config()` - Programmatic export of PATH, env vars, profiles, App Paths, known folders
+  - `PathManager.import_config()` - Programmatic import with validation, dry-run, and scope filtering
+  - TOML support via tomllib (stdlib 3.11+) / tomli (3.8-3.10) and tomli_w for writing
+  - Configuration versioning (v1.0) with backward compatibility
+  - Exported config includes: PATH entries, environment variables, profiles, App Paths, Known Folders (per scope)
+  - Dry-run mode shows exactly what would change without applying
+  - Force flag (--force/-y/--yes) skips confirmation for automation
+
+- **Phase 6.1 App Paths, Known Folders, doctor --fix**:
+  - `app-paths list/add/delete` commands - Manage per-application PATH overrides (App Paths registry)
+  - `known-folders` command - List Windows Known Folders via SHGetKnownFolderPath
+  - `doctor --fix` flag - Auto-repair fixable PATH issues (empty entries, duplicates, missing dirs, trailing semicolon)
+  - `PathManager.get_app_paths(scope)` - Get App Paths registry entries
+  - `PathManager.get_known_folders()` - Get Windows Known Folders with 15 common GUIDs
+  - `PathManager.doctor_fix(scope, max_length)` - Auto-fix PATH issues programmatically
+  - 13 new tests for app-paths, known-folders, and doctor --fix
+  - Admin detection enforced for system scope app-paths operations
+
+- **Phase 6.2 Standalone EXE, Shell Completions, winget/Scoop, Code Signing**:
+  - Standalone EXE build via PyInstaller (`python build_exe.py`, `pip install "pathmanager[build]"`)
+  - `pathmanager/__main__.py` module entry point for PyInstaller compatibility
+  - `pathmanager.spec` - PyInstaller spec with rich, click, winreg, ctypes hidden imports
+  - Shell completions: `completions {bash,zsh,powershell,fish}` subcommand
+  - Completion scripts in `completions/` directory (bash, zsh, PowerShell, fish)
+  - winget manifest (`packaging/winget/EnzoVieira3012.PathManager.yaml`)
+  - Scoop manifest (`packaging/scoop/pathmanager.json`)
+  - Code signing infrastructure (`packaging/signtool.ps1`) with timestamp server support
+  - Release workflow (`.github/workflows/release.yml`): build EXE, sign, GitHub release, auto-update winget/Scoop manifests with SHA256
+  - Build extra in pyproject.toml (`pip install "pathmanager[build]"`)
 
 ## [1.0.0] - 2026-12-13
 
