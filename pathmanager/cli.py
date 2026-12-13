@@ -296,6 +296,46 @@ def create_parser() -> argparse.ArgumentParser:
     env_temp_parser.add_argument("name", help="Variable name")
     env_temp_parser.add_argument("value", help="Variable value")
 
+    # completions command
+    completions_parser = subparsers.add_parser("completions", help="Generate shell completion scripts")
+    completions_parser.add_argument("shell", choices=["bash", "zsh", "powershell", "fish"], help="Target shell")
+
+    # config command group
+    config_parser = subparsers.add_parser("config", help="Import/export full configuration")
+    config_subparsers = config_parser.add_subparsers(dest="config_command", required=True)
+
+    # config export
+    config_export_parser = config_subparsers.add_parser("export", help="Export full configuration to file")
+    config_export_parser.add_argument(
+        "output", type=Path, help="Output file path (.json or .toml)"
+    )
+    config_export_parser.add_argument(
+        "--scope", choices=["user", "system", "both"], default="both",
+        help="Scope to export (default: both)"
+    )
+    config_export_parser.add_argument(
+        "--format", choices=["json", "toml"], default="json",
+        help="Output format (default: json)"
+    )
+
+    # config import
+    config_import_parser = config_subparsers.add_parser("import", help="Import configuration from file")
+    config_import_parser.add_argument(
+        "input", type=Path, help="Input file path (.json or .toml)"
+    )
+    config_import_parser.add_argument(
+        "--scope", choices=["user", "system", "both"], default="both",
+        help="Scope to import into (default: both)"
+    )
+    config_import_parser.add_argument(
+        "--dry-run", action="store_true",
+        help="Show what would be imported without applying"
+    )
+    config_import_parser.add_argument(
+        "--force", "-y", "--yes", action="store_true",
+        help="Skip confirmation prompt"
+    )
+
     # project command group
     project_parser = subparsers.add_parser("project", help="Manage project configurations")
     project_subparsers = project_parser.add_subparsers(dest="project_command", required=True)
@@ -1069,6 +1109,20 @@ def main() -> int:
                 elif args.hook_command == "generate":
                     print_hook_generate()
                     return 0
+
+        elif args.command == "completions":
+            from pathmanager.completions import generate_completion
+            shell = args.shell
+            script = generate_completion(shell)
+            print(script)
+            return 0
+
+        elif args.command == "config":
+            pm = PathManager()
+            if args.config_command == "export":
+                return pm.export_config(args.output, args.scope, args.format, ui, args.json)
+            elif args.config_command == "import":
+                return pm.import_config(args.input, args.scope, args.dry_run, args.force, ui, args.json)
 
     except AdminRequiredError as e:
         if args.json:

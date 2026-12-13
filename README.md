@@ -332,6 +332,44 @@ The hook detects `pathmanager.toml` in the current or parent directories and aut
 
 **Known Folders** are Windows standard folders (Desktop, Documents, Downloads, AppData, ProgramFiles, etc.) retrieved via `SHGetKnownFolderPath` API.
 
+### Configuration Import/Export
+
+| Command | Description | Example |
+|---------|-------------|---------|
+| `config export <file> [--scope] [--format]` | Export full configuration to JSON/TOML | `pathmanager config export config.json --scope user --format json` |
+| `config import <file> [--scope] [--dry-run] [--force]` | Import configuration from file | `pathmanager config import config.json --dry-run` |
+
+**Config Export Options:**
+- `--scope user|system|both` - Scope to export (default: both)
+- `--format json|toml` - Output format (default: json)
+
+**Config Import Options:**
+- `--scope user|system|both` - Scope to import into (default: both)
+- `--dry-run` - Show what would be imported without applying
+- `--force`, `-y`, `--yes` - Skip confirmation prompt
+
+**Exported configuration includes:**
+- PATH entries (per scope)
+- Environment variables (per scope)
+- Profiles (per scope)
+- App Paths (per scope)
+- Known Folders (system-wide)
+
+**Examples:**
+```bash
+# Export user scope as JSON
+pathmanager config export user_config.json --scope user --format json
+
+# Export both scopes as TOML
+pathmanager config export full_config.toml --scope both --format toml
+
+# Dry-run import to see what would change
+pathmanager config import config.json --dry-run
+
+# Import with confirmation skipped
+pathmanager config import config.json --force
+```
+
 ### Distribution
 
 | Command | Description | Example |

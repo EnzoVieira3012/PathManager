@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Phase 7 Config Import/Export**:
+  - `config export <file> [--scope user|system|both] [--format json|toml]` - Export full configuration to JSON/TOML
+  - `config import <file> [--scope user|system|both] [--dry-run] [--force]` - Import configuration with dry-run and force options
+  - `PathManager.export_config()` - Programmatic export of PATH, env vars, profiles, App Paths, known folders
+  - `PathManager.import_config()` - Programmatic import with validation, dry-run, and scope filtering
+  - TOML support via tomllib (stdlib 3.11+) / tomli (3.8-3.10) and tomli_w for writing
+  - Configuration versioning (v1.0) with backward compatibility
+  - Exported config includes: PATH entries, environment variables, profiles, App Paths, Known Folders (per scope)
+  - Dry-run mode shows exactly what would change without applying
+  - Force flag (--force/-y/--yes) skips confirmation for automation
+
 - **Phase 6.1 App Paths, Known Folders, doctor --fix**:
   - `app-paths list/add/delete` commands - Manage per-application PATH overrides (App Paths registry)
   - `known-folders` command - List Windows Known Folders via SHGetKnownFolderPath

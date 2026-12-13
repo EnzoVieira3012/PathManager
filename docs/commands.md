@@ -683,6 +683,106 @@ scoop install pathmanager
 
 ---
 
+## Configuration Import/Export
+
+### `pathmanager config export`
+
+Export full configuration (PATH, environment variables, profiles, App Paths, known folders) to JSON or TOML file.
+
+```bash
+pathmanager config export <output> [--scope user|system|both] [--format json|toml]
+```
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `<output>` | Output file path (.json or .toml) | required |
+| `--scope` | Scope to export: `user`, `system`, or `both` | `both` |
+| `--format` | Output format: `json` or `toml` | `json` |
+
+**Examples:**
+```bash
+# Export user scope as JSON
+pathmanager config export user_config.json --scope user --format json
+
+# Export both scopes as TOML
+pathmanager config export full_config.toml --scope both --format toml
+```
+
+**Exported data includes:**
+- PATH entries (per scope)
+- Environment variables (per scope)
+- Profiles (per scope)
+- App Paths (per scope)
+- Known Folders (system-wide)
+
+**Output (JSON):**
+```json
+{
+  "version": "1.0",
+  "scope": "both",
+  "exported_at": "2026-12-13T00:52:19.735140",
+  "user": {
+    "path": [],
+    "env_vars": {
+      "TEMP": "%USERPROFILE%\\AppData\\Local\\Temp",
+      "TEST_VAR": "test_value"
+    },
+    "app_paths": {
+      "code.exe": "C:\\Users\\enzov\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe"
+    },
+    "profiles": {
+      "dev": { "scope": "user", "paths": ["C:\\Dev\\Tools"] }
+    }
+  },
+  "known_folders": {
+    "Desktop": "C:\\Users\\enzov\\Desktop",
+    "Documents": "C:\\Users\\enzov\\Documents",
+    ...
+  }
+}
+```
+
+### `pathmanager config import`
+
+Import configuration from JSON or TOML file into the registry.
+
+```bash
+pathmanager config import <input> [--scope user|system|both] [--dry-run] [--force]
+```
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `<input>` | Input file path (.json or .toml) | required |
+| `--scope` | Scope to import into: `user`, `system`, or `both` | `both` |
+| `--dry-run` | Show what would be imported without applying | off |
+| `--force`, `-y`, `--yes` | Skip confirmation prompt | off |
+
+**Examples:**
+```bash
+# Dry-run import to see what would change
+pathmanager config import config.json --dry-run
+
+# Import with confirmation skipped
+pathmanager config import config.json --force
+
+# Import only user scope
+pathmanager config import config.json --scope user
+```
+
+**Dry-run output:**
+```
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Dry run - would perform:                                                     │
+├──────────────────────────────────────────────────────────────────────────────┤
+│ PATH (user): add 3 entries                                                   │
+│ Env vars (user): add 2 variables                                             │
+│ App Paths (user): add 5 entries                                              │
+│ Profiles (user): add 2 profiles                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+---
+
 ## Code Signing
 
 SignTool wrapper for Authenticode signing with timestamping.
