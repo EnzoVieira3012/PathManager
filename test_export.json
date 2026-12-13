@@ -1,0 +1,56 @@
+{
+  "version": "1.0",
+  "scope": "user",
+  "exported_at": "2026-12-13T01:13:38.675440",
+  "user": {
+    "path": [],
+    "env_vars": {
+      "Path": "",
+      "TEMP": "%USERPROFILE%\\AppData\\Local\\Temp",
+      "TMP": "%USERPROFILE%\\AppData\\Local\\Temp",
+      "OneDrive": "C:\\Users\\enzov\\OneDrive",
+      "IntelliJ IDEA": "C:\\Program Files\\JetBrains\\IntelliJ IDEA 2026.2.4\\bin",
+      "NOTION_TOKEN": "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",
+      "TEST_VAR": "test_value",
+      "ANOTHER_VAR": "another_value",
+      "TEST_PROJECT_VAR": "test_value",
+      "FAKE_TEST_VAR": "fake_value"
+    },
+    "app_paths": {
+      "claude-make-data-folder.exe": "C:\\Program Files\\WindowsApps\\Claude_19.9903.1.0_x64__pzs8sxrjxfjjc\\app\\resources\\claude-make-data-folder.exe",
+      "claude-ssh-askpass.exe": "C:\\Program Files\\WindowsApps\\Claude_19.9903.1.0_x64__pzs8sxrjxfjjc\\app\\resources\\claude-ssh-askpass.exe",
+      "claude-ssh-proxy.exe": "C:\\Program Files\\WindowsApps\\Claude_19.9903.1.0_x64__pzs8sxrjxfjjc\\app\\resources\\claude-ssh-proxy.exe",
+      "code.exe": "C:\\Users\\enzov\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
+      "GetHelp.exe": "C:\\Program Files\\WindowsApps\\Microsoft.GetHelp_10.2409.42652.0_x64__8wekyb3d8bbwe\\GetHelp.exe",
+      "ms-teams.exe": "C:\\Program Files\\WindowsApps\\msteams_26260.1717.5229.7049_x64__8wekyb3d8bbwe\\ms-teams.exe",
+      "ms-teamsupdate.exe": "C:\\Program Files\\WindowsApps\\msteams_26260.1717.5229.7049_x64__8wekyb3d8bbwe\\ms-teamsupdate.exe",
+      "mspaint.exe": "C:\\Program Files\\WindowsApps\\Microsoft.Paint_11.2609.441.0_x64__8wekyb3d8bbwe\\PaintApp\\mspaint.exe",
+      "notepad.exe": "C:\\Program Files\\WindowsApps\\Microsoft.WindowsNotepad_11.2609.11.0_x64__8wekyb3d8bbwe\\Notepad\\Notepad.exe",
+      "olk.exe": "C:\\Program Files\\WindowsApps\\microsoft.outlookforwindows_1.2026.1001.200_x64__8wekyb3d8bbwe\\olk.exe",
+      "PAD.BrowserNativeMessageHost.exe": "C:\\Program Files\\WindowsApps\\Microsoft.PowerAutomateDesktop_11.2611.215.0_x64__8wekyb3d8bbwe\\dotnet\\PAD.BrowserNativeMessageHost.exe",
+      "PAD.ChildSession.Service.Host.exe": "C:\\Program Files\\WindowsApps\\Microsoft.PowerAutomateDesktop_11.2611.215.0_x64__8wekyb3d8bbwe\\dotnet\\PAD.ChildSession.Service.Host.exe",
+      "SnippingTool.exe": "C:\\Program Files\\WindowsApps\\Microsoft.ScreenSketch_11.2609.15.0_x64__8wekyb3d8bbwe\\SnippingTool\\SnippingTool.exe",
+      "store.exe": "C:\\Program Files\\WindowsApps\\Microsoft.WindowsStore_22610.1401.18.0_x64__8wekyb3d8bbwe\\store.exe",
+      "WindowsPackageManagerServer.exe": "C:\\Program Files\\WindowsApps\\Microsoft.DesktopAppInstaller_1.30.320.0_x64__8wekyb3d8bbwe\\WindowsPackageManagerServer.exe",
+      "winget.exe": "C:\\Program Files\\WindowsApps\\Microsoft.DesktopAppInstaller_1.30.320.0_x64__8wekyb3d8bbwe\\winget.exe",
+      "wsl.exe": "C:\\Program Files\\WindowsApps\\MicrosoftCorporationII.WindowsSubsystemForLinux_3.0.5.0_x64__8wekyb3d8bbwe\\wsl.exe",
+      "wt.exe": "C:\\Program Files\\WindowsApps\\Microsoft.WindowsTerminal_1.25.3131.0_x64__8wekyb3d8bbwe\\wt.exe",
+      "XboxPcAppAdminServer.exe": "C:\\Program Files\\WindowsApps\\Microsoft.GamingApp_2701.1001.36.0_x64__8wekyb3d8bbwe\\XboxPcAppAdminServer.exe",
+      "XboxPcAppCE.exe": "C:\\Program Files\\WindowsApps\\Microsoft.GamingApp_2701.1001.36.0_x64__8wekyb3d8bbwe\\XboxPcAppCE.exe"
+    }
+  },
+  "known_folders": {
+    "Desktop": "C:\\Users\\enzov\\Desktop",
+    "Documents": "C:\\Users\\enzov\\Documents",
+    "Downloads": "C:\\Users\\enzov\\Downloads",
+    "AppData": "C:\\Users\\enzov\\AppData\\Roaming",
+    "LocalAppData": "C:\\Users\\enzov\\AppData\\Local",
+    "ProgramFiles": "C:\\Program Files",
+    "ProgramFilesX86": "C:\\Program Files (x86)",
+    "System": "C:\\WINDOWS\\System32",
+    "Windows": "C:\\WINDOWS",
+    "ProgramData": "C:\\ProgramData",
+    "Public": "C:\\Users\\Public",
+    "UserProfile": "C:\\Users\\enzov"
+  }
+}

@@ -5,7 +5,11 @@ import hashlib
 from pathlib import Path
 from typing import Optional, Dict, List, Any
 from dataclasses import dataclass, field
-import tomllib
+
+try:
+    import tomllib
+except ImportError:
+    import tomli as tomllib
 
 
 @dataclass(frozen=True)

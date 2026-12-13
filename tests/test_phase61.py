@@ -1,8 +1,6 @@
 """Tests for Phase 6.1: App Paths, Known Folders, doctor --fix."""
 
-import os
-from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 import pytest
 
