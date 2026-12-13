@@ -81,7 +81,7 @@ class TestProjectConfigManager:
         config_file = Path(self.temp_dir) / "pathmanager.toml"
         config_file.write_text("[profile]\nname = \"test\"\n")
         found = self.config_manager.find_config(Path(self.temp_dir))
-        assert found == config_file
+        assert found.resolve() == config_file.resolve()
 
     def test_find_config_parent(self):
         """Test finding config in parent directory."""
@@ -90,7 +90,7 @@ class TestProjectConfigManager:
         config_file = Path(self.temp_dir) / "pathmanager.toml"
         config_file.write_text("[profile]\nname = \"test\"\n")
         found = self.config_manager.find_config(subdir)
-        assert found == config_file
+        assert found.resolve() == config_file.resolve()
 
     def test_find_config_not_found(self):
         """Test when config not found."""
