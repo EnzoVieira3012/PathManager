@@ -3,7 +3,7 @@
 import json
 import tempfile
 from pathlib import Path
-from unittest.mock import MagicMock, patch, mock_open
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -13,8 +13,6 @@ from pathmanager.path_manager import (
     BackupVersionError,
     BackupIntegrityError,
     BackupValidationError,
-    PermissionDeniedError,
-    RegistryKeyNotFoundError,
 )
 
 
@@ -788,8 +786,6 @@ class TestPathManager:
         mock_key = MagicMock()
         mock_get_key.return_value.__enter__.return_value = mock_key
         mock_key.__enter__.return_value = mock_key
-        # Make QueryValueEx raise FileNotFoundError
-        import winreg
         mock_key.__exit__.return_value = None
         with patch("pathmanager.path_manager.winreg.QueryValueEx", side_effect=FileNotFoundError()):
             result = pm._read_path("user")

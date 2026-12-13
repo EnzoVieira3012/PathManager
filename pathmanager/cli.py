@@ -6,7 +6,10 @@ import json
 from pathlib import Path
 
 from .path_manager import PathManager, PathManagerError, AdminRequiredError
-from .ui import UI, get_ui, detect_color_support, ColorConfig
+from .ui import UI, get_ui, ColorConfig
+from rich.prompt import Prompt
+from rich.panel import Panel
+from typing import Dict, List
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -133,7 +136,7 @@ def create_parser() -> argparse.ArgumentParser:
         help="PATH scope (default: user)"
     )
 
-    profile_list = profile_subparsers.add_parser("list", help="List all saved profiles")
+    profile_subparsers.add_parser("list", help="List all saved profiles")
 
     profile_delete = profile_subparsers.add_parser("delete", help="Delete a saved profile")
     profile_delete.add_argument("name", help="Profile name")

@@ -1158,7 +1158,7 @@ class PathManager:
         removed = paths1 - paths2
         common = paths1 & paths2
 
-        print(f"Comparing backups:")
+        print("Comparing backups:")
         print(f"  Backup 1: {backup_file1} (scope: {scope1}, {len(paths1)} entries)")
         print(f"  Backup 2: {backup_file2} (scope: {scope2}, {len(paths2)} entries)")
         print()

@@ -3,11 +3,10 @@
 import json
 import tempfile
 from pathlib import Path
-from unittest.mock import patch, MagicMock
 
 import pytest
 
-from pathmanager.path_manager import PathManager, BackupValidationError
+from pathmanager.path_manager import PathManager
 
 
 class TestDiffCommand:
