@@ -4,8 +4,6 @@ import os
 import sys
 import json
 import hashlib
-import winreg
-import ctypes
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
@@ -138,7 +136,7 @@ class PathManager:
             self._project_config_manager = ProjectConfigManager()
         return self._project_config_manager
 
-    def find_project_config(self, start_path: Path = None) -> Path | None:
+    def find_project_config(self, start_path: Optional[Path] = None) -> Optional[Path]:
         """Find pathmanager.toml in current or parent directories."""
         return self.project_config_manager.find_config(start_path)
 
@@ -196,8 +194,6 @@ class PathManager:
 
     def _apply_profile(self, profile_name: str, scope: str) -> int:
         """Apply a saved profile."""
-        # Import here to avoid circular import
-        from pathmanager.path_manager import PathManager
         # Find and apply profile
         profiles_dir = Path(os.environ.get("APPDATA", Path.home())) / "PathManager" / "profiles"
         profile_file = profiles_dir / f"{profile_name}.json"
@@ -1674,8 +1670,10 @@ class PathManager:
             # App Paths
             if "app_paths" in scope_config:
                 current_app_paths = self.get_app_paths(s)
-                new_app_paths = {k: v for k, v in scope_config["app_paths"].items()
-                                if k not in current_app_paths}
+                new_app_paths = {
+                    k: v for k, v in scope_config["app_paths"].items()
+                    if k not in current_app_paths
+                }
                 if new_app_paths:
                     actions.append(f"App Paths ({s}): add {len(new_app_paths)} entries")
                     if not dry_run:
